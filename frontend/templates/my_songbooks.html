@@ -1125,6 +1125,17 @@ function openCreateModal() {
         history.replaceState(null, '', window.location.pathname);
         window.__editMode = false; window.__editBookId = null;
         openCreateModal();
+        // ?pak=navrh - z editoru strany (Nový zpěvník ve výběru): po vytvoření otevřít
+        // v novém zpěvníku novou stranu, po zavření bez uložení zpátky na výběr. Vytvořit
+        // jde hned (bez názvu bude „Můj zpěvník“).
+        if (sp.get('pak') === 'navrh') {
+          window.__poZalozeniNavrh = true;
+          window.__zpetPoEditoru = '/editor-strany';
+          for (const tl of [document.getElementById('nb-create'), document.getElementById('nb-save-top')]) {
+            if (tl) tl.textContent = 'Vytvořit a otevřít stranu';
+          }
+          obnovUlozit();
+        }
         // S id písně se nový zpěvník otevře rovnou s ní. Dřív se id neposílalo
         // a vznikl prázdný zpěvník.
         const pisen = sp.get('pisen');
@@ -1375,6 +1386,8 @@ function openCreateModal() {
     // jsou nahrané (editor.js je posílá hned po přidání), takže se tu posílá jen
     // struktura a obálky.
     function zmenyOkna() { return !!createDirty || EditorStran.zmeneno(); }
+    // Uložit jde i bez změny, když se zakládá zpěvník pro editor strany (?pak=navrh).
+    function lzeUlozit() { return zmenyOkna() || !!window.__poZalozeniNavrh; }
 
     // Odchod z webu (zavření záložky, jiná adresa, obnovení) s neuloženým editorem
     // zpěvníku: upozornění prohlížeče - vlastní okno tam prohlížeč nedovolí. Odchody, které
@@ -1387,7 +1400,7 @@ function openCreateModal() {
 
     function obnovUlozit() {
       if (!nbSaveTopBtn) return;
-      const zmeny = zmenyOkna();
+      const zmeny = lzeUlozit();
       nbSaveTopBtn.classList.toggle('bez-zmen', !zmeny);
       nbSaveTopBtn.setAttribute('aria-disabled', zmeny ? 'false' : 'true');
       if (zmeny) nbSaveTopBtn.removeAttribute('data-napoveda');
@@ -1458,10 +1471,21 @@ function openCreateModal() {
 
     if (nbCreateBtn) {
       nbCreateBtn.addEventListener('click', async () => {
-        if (!zmenyOkna()) return;
+        if (!lzeUlozit()) return;
         const id = await ulozZpevnik();
         if (!id) return;
         window.__odchaziSe = true;
+        if (window.__poZalozeniNavrh) {
+          // Nová strana na konec nového zpěvníku (kdyby v okně přibyly strany).
+          let za = 0;
+          try {
+            const data = await (await fetch(`/api/zpevnik/${encodeURIComponent(id)}`)).json();
+            const strany = data.zpevnik.strany;
+            if (strany.length) za = strany[strany.length - 1].id;
+          } catch (_) { /* nová strana pak na začátek */ }
+          window.location.href = `/editor-strany/nova?zpevnik=${encodeURIComponent(id)}&za=${za}`;
+          return;
+        }
         if (window.__zpetPoEditoru) window.location.href = window.__zpetPoEditoru;
         else window.location.reload();
       });

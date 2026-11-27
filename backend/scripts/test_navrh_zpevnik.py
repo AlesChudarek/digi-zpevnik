@@ -655,18 +655,31 @@ def main():
             print("\n── Editor strany: nový zpěvník rovnou s první stranou ──")
             page, chyby = prihlas(br, base, EMAIL3)
             page.goto(base + "/editor-strany")
-            page.wait_for_selector("#vyber-strany .vs-novy-zpevnik")
-            ok("ve výběru je nahoře Nový zpěvník", page.evaluate("document.querySelector('#vs-telo').firstElementChild.classList.contains('vs-novy-zpevnik')"))
-            page.click(".vs-novy-zpevnik")
-            page.fill(".vs-novy-formular input", "Zpěvník z editoru stran")
-            page.click(".vs-novy-formular [type=submit]")
+            page.wait_for_selector("#vyber-strany .vs-novy")
+            ok("Nový zpěvník… je poslední řádek seznamu zpěvníků",
+               page.evaluate("[...document.querySelectorAll('.vs-zpevniky > li')].pop().querySelector('.vs-novy') !== null"))
+            ok("věta nad seznamem srozumitelně", page.inner_text("#vs-co") == "Vyberte zpěvník se stranou k úpravě, nebo založte nový.")
+            page.click(".vs-novy")
+            page.wait_for_url("**/my-songbooks**")
+            page.wait_for_function("document.getElementById('nb-save-top').textContent.trim() === 'Vytvořit a otevřít stranu'", timeout=10000)
+            ok("otevře se okno zakládání zpěvníku jako v Mých zpěvnících, Vytvořit jde hned",
+               page.is_visible("#nb-name") and page.get_attribute("#nb-save-top", "aria-disabled") == "false")
+            page.click("#nb-zavrit")
+            page.wait_for_url("**/editor-strany", timeout=10000)
+            ok("zavření bez změn vrátí na výběr bez ptaní", page.url.endswith("/editor-strany"), page.url)
+            page.wait_for_selector("#vyber-strany .vs-novy")
+            page.click(".vs-novy")
+            page.wait_for_url("**/my-songbooks**")
+            page.wait_for_function("document.getElementById('nb-save-top').textContent.trim() === 'Vytvořit a otevřít stranu'", timeout=10000)
+            page.fill("#nb-name", "Zpěvník z editoru stran")
+            page.click("#nb-save-top")
             page.wait_for_url(re.compile(r"/editor-strany/\d+$"), timeout=30000)
             editor_stran(page)
             with A.app.app_context():
                 sb = A.Songbook.query.filter_by(title="Zpěvník z editoru stran").first()
                 stran = len(sb.strany) if sb else None
                 nova_id = sb.strany[0].id if sb and sb.strany else None
-            ok("Založit a otevřít stranu založí zpěvník a otevře v něm první stranu (už uloženou)",
+            ok("Vytvořit a otevřít stranu založí zpěvník a otevře v něm první stranu (už uloženou)",
                sb is not None and stran == 1 and page.url.endswith(f"/editor-strany/{nova_id}"), (stran, page.url))
             ok("v editoru je název nového zpěvníku a strana 1", page.inner_text(".kde-nazev") == "Zpěvník z editoru stran"
                and page.input_value("#cislo-strany-zpevniku") == "1", page.inner_text(".kde-nazev"))

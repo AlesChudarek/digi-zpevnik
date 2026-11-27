@@ -1,6 +1,7 @@
 /* Okno „Upravit stranu“: co otevřít v editoru stran. Dva kroky - zpěvník (jen z Mých
  * zpěvníků) a jeho strana, nebo nová strana na konec. Strana se tak vždycky upravuje na
- * svém místě ve zpěvníku. Nahoře i „Nový zpěvník“: založí zpěvník a otevře v něm první
+ * svém místě ve zpěvníku. Na konci seznamu „Nový zpěvník…“: otevře okno zakládání jako
+ * v Mých zpěvnících (název, barva, obálky…) a po vytvoření v novém zpěvníku novou
  * stranu - nový uživatel bez zpěvníku tak začne rovnou navrhovat.
  *
  * Dvě podoby: na stránce /editor-strany (odkaz Editor strany v liště) je panel přímo
@@ -72,72 +73,27 @@
 
   async function ukazZpevniky() {
     okno.nadpis.textContent = 'Upravit stranu';
-    okno.co.textContent = 'Vyberte zpěvník z Mých zpěvníků.';
+    okno.co.textContent = 'Vyberte zpěvník se stranou k úpravě, nebo založte nový.';
     okno.zpet.hidden = true;
     okno.telo.innerHTML = '<p class="vs-prazdno">Načítá se…</p>';
     const d = await nacti('/api/navrh/vyber');
     if (!d) return;
     if (!d.zpevniky.length) {
-      okno.co.textContent = 'V Mých zpěvnících zatím žádný zpěvník není. Založte první - otevře se rovnou jeho první strana.';
-      okno.telo.innerHTML = '';
-      okno.telo.appendChild(formularNoveho(false));
-      okno.telo.querySelector('input').focus();
-      return;
+      okno.co.textContent = 'Zatím tu není žádný vlastní zpěvník. Strana potřebuje zpěvník - po jeho založení se v něm rovnou otevře.';
     }
-    okno.telo.innerHTML = `<button type="button" class="vs-novy-zpevnik"><span class="vs-plus">+</span>
-      <span><b>Nový zpěvník</b><span class="vs-pozn">založí zpěvník a otevře v něm první stranu</span></span></button>`
-      + '<ul class="vs-zpevniky">' + d.zpevniky.map((z) => `
+    okno.telo.innerHTML = '<ul class="vs-zpevniky">' + d.zpevniky.map((z) => `
       <li><button type="button" data-zpevnik="${text(z.id)}">
         <span class="vs-barva" style="background:${text(z.barva)}"></span>
         <span class="vs-nazev">${text(z.nazev)}</span>
         <span class="vs-pocet">${z.stran} str.</span>
-      </button></li>`).join('') + '</ul>';
+      </button></li>`).join('') + `
+      <li><a class="vs-novy" href="/my-songbooks?create=1&amp;pak=navrh">
+        <span class="vs-barva vs-plus" aria-hidden="true">+</span>
+        <span class="vs-nazev">Nový zpěvník…</span>
+      </a></li></ul>`;
     okno.telo.querySelectorAll('[data-zpevnik]').forEach((b) => {
       b.addEventListener('click', () => ukazStrany(b.dataset.zpevnik));
     });
-    const novy = okno.telo.querySelector('.vs-novy-zpevnik');
-    novy.addEventListener('click', () => {
-      const f = formularNoveho(true);
-      novy.replaceWith(f);
-      f.querySelector('input').focus();
-    });
-  }
-
-  // Nový zpěvník: název, založit (stejně jako v Mých zpěvnících) a otevřít v něm novou
-  // stranu (/editor-strany/nova ji založí hned při otevření).
-  function formularNoveho(zrusitelny) {
-    const f = document.createElement('form');
-    f.className = 'vs-novy-formular';
-    f.innerHTML = `
-      <label>Název nového zpěvníku <input type="text" name="nazev" maxlength="120" placeholder="Můj zpěvník" autocomplete="off"></label>
-      <p class="vs-chyba" hidden></p>
-      <div class="vs-novy-akce">
-        ${zrusitelny ? '<button type="button" class="btn vs-zrusit">Zrušit</button>' : ''}
-        <button type="submit" class="btn primary">Založit a otevřít stranu</button>
-      </div>`;
-    const chyba = f.querySelector('.vs-chyba');
-    const tlacitko = f.querySelector('[type=submit]');
-    if (zrusitelny) f.querySelector('.vs-zrusit').addEventListener('click', () => ukazZpevniky());
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      chyba.hidden = true;
-      tlacitko.disabled = true;
-      tlacitko.textContent = 'Zakládá se…';
-      try {
-        const fd = new FormData();
-        fd.append('nazev', f.nazev.value.trim());
-        const r = await fetch('/api/zpevnik', { method: 'POST', body: fd, credentials: 'same-origin' });
-        const d = await r.json().catch(() => ({}));
-        if (!d.ok) throw new Error(d.error || `Chyba serveru ${r.status}.`);
-        location.href = '/editor-strany/nova?zpevnik=' + encodeURIComponent(d.id) + '&za=0';
-      } catch (err) {
-        chyba.textContent = `Zpěvník se nezaložil: ${err.message || err}`;
-        chyba.hidden = false;
-        tlacitko.disabled = false;
-        tlacitko.textContent = 'Založit a otevřít stranu';
-      }
-    });
-    return f;
   }
 
   async function ukazStrany(id) {
