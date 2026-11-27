@@ -652,6 +652,27 @@ def main():
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
             page.close()
 
+            print("\n── Editor strany: nový zpěvník rovnou s první stranou ──")
+            page, chyby = prihlas(br, base, EMAIL3)
+            page.goto(base + "/editor-strany")
+            page.wait_for_selector("#vyber-strany .vs-novy-zpevnik")
+            ok("ve výběru je nahoře Nový zpěvník", page.evaluate("document.querySelector('#vs-telo').firstElementChild.classList.contains('vs-novy-zpevnik')"))
+            page.click(".vs-novy-zpevnik")
+            page.fill(".vs-novy-formular input", "Zpěvník z editoru stran")
+            page.click(".vs-novy-formular [type=submit]")
+            page.wait_for_url(re.compile(r"/editor-strany/\d+$"), timeout=30000)
+            editor_stran(page)
+            with A.app.app_context():
+                sb = A.Songbook.query.filter_by(title="Zpěvník z editoru stran").first()
+                stran = len(sb.strany) if sb else None
+                nova_id = sb.strany[0].id if sb and sb.strany else None
+            ok("Založit a otevřít stranu založí zpěvník a otevře v něm první stranu (už uloženou)",
+               sb is not None and stran == 1 and page.url.endswith(f"/editor-strany/{nova_id}"), (stran, page.url))
+            ok("v editoru je název nového zpěvníku a strana 1", page.inner_text(".kde-nazev") == "Zpěvník z editoru stran"
+               and page.input_value("#cislo-strany-zpevniku") == "1", page.inner_text(".kde-nazev"))
+            ok("bez chyb JavaScriptu", not chyby, chyby[:3])
+            page.close()
+
             print("\n── účet bez prémia (člen sdíleného zpěvníku) ──")
             page, chyby = prihlas(br, base, EMAIL4)
             ok("Navrhnout je zašedlé", page.locator("#es-seznam .es-navrhnout").first.is_disabled())
