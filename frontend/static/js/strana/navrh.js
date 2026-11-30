@@ -11,10 +11,11 @@ import {
   EditorState, EditorView, NodeSelection, TextSelection, Plugin, keymap, baseKeymap, history,
   undo, redo, undoDepth, redoDepth, toggleMark, Slice, Fragment, closeHistory,
 } from 'prosemirror';
-import { schema, ROLE, VERZE_SCHEMATU, znamaVerze, dokumentZeZdroje, poradiVrstev, nastavVrstvy, zNahore, prazdnyDokument, prazdnaStrana, odstavceZTextu, textZUzlu } from './schema.js';
+import { schema, ROLE, VERZE_SCHEMATU, znamaVerze, dokumentZeZdroje, poradiVrstev, nastavVrstvy, zNahore, prazdnyDokument, prazdnaStrana, odstavceZTextu, textZUzlu, VESTAVENE_SABLONY } from './schema.js';
 import { AkordView, OvladacAkordu, pluginAkordu, akordyPoMazani } from './akord-uzel.js';
 import { PrvekView, nactiObrazek, vlozObrazek } from './ramecky.js';
 import { pluginSlok, klicSlok, znackySlok } from './sloky.js';
+import { pluginPrazdnych, klicPrazdnych, NAPOVEDY_PRAZDNYCH } from './prazdne.js';
 import { slokyDokumentu, vzorProSloku, doplnAkordy, smazAkordy } from './navrhy-akordu.js';
 import { CisloStrany } from './cislo-strany.js';
 import { FORMATY, cssStylu, nastavAkordy, vykresliStranu, dokonciStranu, obrazekStrany, formatStrany } from './vykresleni.js';
@@ -426,13 +427,17 @@ const klavesy = keymap({
 
 function jeZamceny(node) {
   if (!node.attrs.zamceno) return false;
-  // Krátce ve stavovém řádku (okno by zdržovalo) - stejně jako připravované funkce.
+  kratkaZprava('Zamčeno', 'smazat jde po odemčení (zámek v liště nebo na prvku)');
+  return true;
+}
+
+// Krátká zpráva ve stavovém řádku (okno by zdržovalo), za chvíli zmizí.
+function kratkaZprava(nazev, text) {
   clearTimeout(casovacPripravy);
   const popis = el('navrh-popis');
-  napisPopis(popis, 'Zamčeno', 'smazat jde po odemčení (zámek v liště nebo na prvku)');
+  napisPopis(popis, nazev, text);
   popis.classList.add('pripravuje-zprava');
   casovacPripravy = setTimeout(aktualizujListu, 3500);
-  return true;
 }
 
 // Vkládání textu: každý řádek je odstavec, prázdný řádek dělí sloky, [Ami] je ukotvený
@@ -673,7 +678,7 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
   state: EditorState.create({
     doc: docStart,
     plugins: [
-      pluginAkordu(ovladac), pluginSlok({ role, stranaPrvku: (n) => stranaUzlu(n) }), history(), klavesy, keymap(baseKeymap),
+      pluginAkordu(ovladac), pluginSlok({ role, stranaPrvku: (n) => stranaUzlu(n) }), pluginPrazdnych({ role }), history(), klavesy, keymap(baseKeymap),
       new Plugin({ appendTransaction: (trs, _, novy) => (trs.some((t) => t.docChanged) ? normalizujStyly(novy) : null) }),
     ],
   }),
@@ -769,7 +774,7 @@ function pouzijNastaveni() {
   vykresliStyly();
   if (typeof cisloStrany !== 'undefined') cisloStrany.vykresli();
   // Role stylu mohla změnit číslování slok.
-  if (typeof view !== 'undefined') view.dispatch(view.state.tr.setMeta(klicSlok, true));
+  if (typeof view !== 'undefined') view.dispatch(view.state.tr.setMeta(klicSlok, true).setMeta(klicPrazdnych, true));
   nastavMeritko();
   document.fonts.ready.then(naplanujPrepocet);
   naplanujPrepocet();
@@ -1503,6 +1508,19 @@ function ukazNabidkuStran(ukazat) {
     o.selected = st.id === ja.id;
     vyber.appendChild(o);
   }
+  // Šablony: vestavěné a vlastní; volba z minula zůstane.
+  const sab = el('ns-sablona');
+  const bylo = sab.value || 'v:prazdna';
+  sab.innerHTML = '';
+  const skupina = (nadpis, polozky) => {
+    const g = document.createElement('optgroup');
+    g.label = nadpis;
+    for (const [klic, nazev] of polozky) g.appendChild(new Option(nazev, klic));
+    sab.appendChild(g);
+  };
+  skupina('Pro všechny', VESTAVENE_SABLONY.map((s) => ['v:' + s.id, s.nazev]));
+  if (vlastniSablony && vlastniSablony.length) skupina('Vlastní', vlastniSablony.map((s) => ['s:' + s.id, s.nazev]));
+  sab.value = [...sab.options].some((o) => o.value === bylo) ? bylo : 'v:prazdna';
   el('ns-chyba').hidden = true;
 }
 
@@ -1526,7 +1544,7 @@ function zdrojNoveStrany(doc) {
     (u.content || []).forEach(projdi);
   };
   projdi(obsah);
-  return { verze: VERZE_SCHEMATU, nastaveni: { ...nastaveniStrany(KONTEXT.lp), styly, cisloSkryte: false }, obsah, zlomy: {} };
+  return { verze: VERZE_SCHEMATU, nastaveni: { ...nastaveniStrany(KONTEXT ? KONTEXT.lp : 'P'), styly, cisloSkryte: false }, obsah, zlomy: {} };
 }
 
 // Zdroj strany ke kopii: z plátna (i s neuloženou úpravou), z rozdělané úpravy
@@ -1548,6 +1566,324 @@ async function zdrojKopie(id) {
   return zdrojNoveStrany(prazdnaStrana(format()));
 }
 
+// --- šablony ---------------------------------------------------------------------------
+// Vestavěné (schema.js, pro všechny) a vlastní (server, nejvýš 10 na účet - Aleš 27. 11.).
+// Šablona je zdroj strany: použitá nahradí obsah strany (Zpět ho vrátí), nebo z ní vznikne
+// nová strana (Přidat stranu). Náhledy se kreslí ze zdroje (vykresleni.js); prázdné
+// odstavce v nich nesou šedou nápovědu jako v editoru (prazdne.js).
+let vlastniSablony = null;
+let maxSablon = 10;
+
+async function nactiSablony(znovu = false) {
+  if (UKAZKA || !KONTEXT) return (vlastniSablony = []);        // ukázka: jen vestavěné
+  if (vlastniSablony && !znovu) return vlastniSablony;
+  try {
+    const r = await fetch('/api/navrh/sablony', { credentials: 'same-origin' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    vlastniSablony = d.sablony;
+    maxSablon = d.max;
+  } catch (_) {
+    vlastniSablony = vlastniSablony || [];
+  }
+  return vlastniSablony;
+}
+
+// 'v:pisen' (vestavěná) nebo 's:12' (vlastní) -> šablona.
+function najdiSablonu(klic) {
+  const [druh, id] = String(klic || 'v:prazdna').split(':');
+  if (druh === 's') return (vlastniSablony || []).find((s) => String(s.id) === id) || VESTAVENE_SABLONY[0];
+  return VESTAVENE_SABLONY.find((s) => s.id === id) || VESTAVENE_SABLONY[0];
+}
+
+function zdrojSablony(s) {
+  if (s.doc) return zdrojNoveStrany(s.doc(format()));
+  const z = s.zdroj;
+  return { verze: z.verze, nastaveni: { ...nastaveniStrany(KONTEXT ? KONTEXT.lp : 'P'), styly: { ...(z.nastaveni.styly || {}) }, cisloSkryte: false },
+    obsah: z.obsah, zlomy: {} };
+}
+
+// Kopie zdroje, kde prázdné odstavce nesou šedý text nápovědy - pro náhled šablony.
+function sNapovedami(zdroj) {
+  const z = JSON.parse(JSON.stringify(zdroj));
+  const roleZ = (k) => (z.nastaveni.styly && z.nastaveni.styly[k] && z.nastaveni.styly[k].role) || role(k);
+  for (const r of z.obsah.content || []) {
+    if (r.type !== 'ramecek' || !r.content) continue;
+    let pred = null;
+    for (const p of r.content) {
+      const rr = roleZ(p.attrs && p.attrs.styl);
+      const prazdny = !p.content || !p.content.length;
+      if (prazdny && !(pred && !pred.prazdny && pred.role === rr) && NAPOVEDY_PRAZDNYCH[rr]) {
+        p.content = [{ type: 'text', text: NAPOVEDY_PRAZDNYCH[rr], marks: [{ type: 'barva', attrs: { c: '#a6a6a6' } }] }];
+      }
+      pred = { prazdny, role: rr };
+    }
+  }
+  return z;
+}
+
+const SIRKA_NAHLEDU = 132;
+function nahledSablony(zdroj) {
+  const box = document.createElement('span');
+  box.className = 'sablona-nahled';
+  const f = formatStrany(zdroj.nastaveni);
+  const k = SIRKA_NAHLEDU / (f.sirka * MM_NA_PX);
+  box.style.height = Math.round(f.vyska * MM_NA_PX * k) + 'px';
+  try {
+    const st = vykresliStranu(sNapovedami(zdroj), {});
+    st.style.transform = `scale(${k})`;
+    box.appendChild(st);
+  } catch (_) { /* rozbitá šablona: náhled zůstane bílý */ }
+  return box;
+}
+
+// Strana bez textu, akordů, obrázků i náplastí (prázdné rámečky nevadí).
+function jePrazdnaStrana() {
+  let prazdna = true;
+  view.state.doc.descendants((n) => {
+    if (n.isText || n.type === N.obrazek || n.type === N.tvar || n.type === N.akord) prazdna = false;
+    return prazdna;
+  });
+  return prazdna;
+}
+
+// Holá strana: nanejvýš jeden rámeček s jedním prázdným odstavcem (nová prázdná
+// strana) - ne strana ze šablony k vyplnění, ta už rozvržení má.
+function jeHolaStrana() {
+  const d = view.state.doc;
+  if (d.childCount === 0) return true;
+  if (d.childCount > 1) return false;
+  const r = d.firstChild;
+  return r.type === N.ramecek && r.childCount === 1 && r.firstChild.content.size === 0;
+}
+
+// Pruh „Začít ze šablony“ nad holou stranou: jakmile strana něco dostane (nebo se pruh
+// zavře), už se nevrátí.
+let startUkoncen = false;
+function obnovStart() {
+  const pruh = el('start-sablony');
+  if (!pruh) return;
+  if (!startUkoncen && !jeHolaStrana()) startUkoncen = true;
+  pruh.hidden = startUkoncen || UKAZKA || !KONTEXT || !!spoj;
+}
+
+function vyplnStart() {
+  const seznam = el('start-sablony-seznam');
+  if (!seznam) return;
+  seznam.textContent = '';
+  const volby = [...VESTAVENE_SABLONY.filter((s) => s.id !== 'prazdna').map((s) => ['v:' + s.id, s.nazev]),
+    ...(vlastniSablony || []).map((s) => ['s:' + s.id, s.nazev])];
+  for (const [klic, nazev] of volby) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = nazev;
+    b.dataset.sablona = klic;
+    b.addEventListener('click', () => pouzijSablonu(najdiSablonu(klic)));
+    seznam.appendChild(b);
+  }
+}
+
+function pouzijSablonu(s) {
+  if (spoj) { kratkaZprava('Šablona', 'jde použít v zobrazení jedné strany'); return; }
+  const z = zdrojSablony(s);
+  const doc = dokumentZeZdroje(z);
+  nastaveni = { ...nastaveni, styly: { ...nastaveni.styly, ...z.nastaveni.styly } };
+  pouzijNastaveni();
+  const tr = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, doc.content);
+  tr.setSelection(TextSelection.atStart(tr.doc));
+  view.dispatch(tr.scrollIntoView());
+  // Psaní hned potom je další krok Zpět (jinak by se slilo s použitím šablony).
+  view.dispatch(closeHistory(view.state.tr));
+  startUkoncen = true;
+  el('okno-sablon').hidden = true;
+  obnovStart();
+  zalohuj();
+  view.focus();
+}
+
+function mrizkaSablon(telo, nadpis, seznam, vlastni) {
+  const h = document.createElement('h3');
+  h.textContent = nadpis;
+  telo.appendChild(h);
+  if (!seznam.length) {
+    const p = document.createElement('p');
+    p.className = 'sablony-prazdno';
+    p.textContent = 'Zatím žádná. Rozvržení strany uloží jako šablonu „Uložit jako šablonu…“ v liště strany (když není nic vybrané).';
+    telo.appendChild(p);
+    return;
+  }
+  const m = document.createElement('div');
+  m.className = 'sablony-mrizka';
+  for (const s of seznam) {
+    const karta = document.createElement('div');
+    karta.className = 'sablona';
+    karta.dataset.sablona = (vlastni ? 's:' : 'v:') + s.id;
+    const volba = document.createElement('button');
+    volba.type = 'button';
+    volba.className = 'sablona-volba';
+    const nazev = document.createElement('span');
+    nazev.className = 'sablona-nazev';
+    nazev.textContent = s.nazev;
+    volba.append(nahledSablony(s.doc ? zdrojNoveStrany(s.doc(format())) : s.zdroj), nazev);
+    volba.addEventListener('click', () => pouzijSablonu(s));
+    karta.appendChild(volba);
+    if (vlastni) {
+      const akce = document.createElement('span');
+      akce.className = 'sablona-akce';
+      akce.innerHTML = '<button type="button" data-akce="prejmenovat" aria-label="Přejmenovat" data-napoveda="Přejmenovat"><svg><use href="#i-tuzka"/></svg></button>'
+        + '<button type="button" data-akce="smazat" class="nebezpecne" aria-label="Smazat" data-napoveda="Smazat šablonu"><svg><use href="#i-kos"/></svg></button>';
+      akce.querySelector('[data-akce=prejmenovat]').addEventListener('click', () => prejmenujSablonu(s, nazev));
+      akce.querySelector('[data-akce=smazat]').addEventListener('click', () => smazSablonu(s));
+      karta.appendChild(akce);
+    }
+    m.appendChild(karta);
+  }
+  telo.appendChild(m);
+}
+
+async function otevriSablony() {
+  el('sablony-co').textContent = jePrazdnaStrana() ? 'Vyberte rozvržení strany.'
+    : 'Šablona nahradí obsah této strany (Zpět ho vrátí).';
+  el('okno-sablon').hidden = false;
+  el('sablony-zavrit').focus();
+  const telo = el('sablony-telo');
+  telo.textContent = '';
+  mrizkaSablon(telo, 'Pro všechny', VESTAVENE_SABLONY, false);
+  if (!KONTEXT || UKAZKA) return;
+  const vlastni = await nactiSablony();
+  mrizkaSablon(telo, `Vlastní (${vlastni.length} z ${maxSablon})`, vlastni, true);
+}
+
+async function api(adresa, metoda, telo) {
+  const r = await fetch(adresa, { method: metoda, credentials: 'same-origin',
+    headers: telo ? { 'Content-Type': 'application/json' } : {}, body: telo ? JSON.stringify(telo) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok) throw new Error(d.error || `Chyba serveru ${r.status}.`);
+  return d;
+}
+
+function prejmenujSablonu(s, nazevEl) {
+  const pole = document.createElement('input');
+  pole.type = 'text';
+  pole.className = 'sablona-prejmenovat';
+  pole.value = s.nazev;
+  pole.maxLength = 80;
+  nazevEl.replaceWith(pole);
+  pole.focus();
+  pole.select();
+  let hotovo = false;
+  const konec = async (ulozit) => {
+    if (hotovo) return;
+    hotovo = true;
+    const novy = pole.value.trim();
+    if (ulozit && novy && novy !== s.nazev) {
+      try {
+        await api(`/api/navrh/sablony/${s.id}`, 'PUT', { nazev: novy });
+        s.nazev = novy;
+        vyplnStart();
+      } catch (e) { window.oznam(String(e.message || e), { nadpis: 'Šablona se nepřejmenovala', druh: 'chyba' }); }
+    }
+    nazevEl.textContent = s.nazev;
+    pole.replaceWith(nazevEl);
+  };
+  pole.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); konec(true); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); konec(false); }
+  });
+  pole.addEventListener('blur', () => konec(true));
+}
+
+async function smazSablonu(s) {
+  if (!(await window.showConfirm(`Smazat šablonu „${s.nazev}“? Strany, které z ní vznikly, zůstanou.`, 'Smazat', { nebezpecne: true }))) return;
+  try {
+    await api(`/api/navrh/sablony/${s.id}`, 'DELETE');
+    vlastniSablony = vlastniSablony.filter((x) => x.id !== s.id);
+    vyplnStart();
+    otevriSablony();
+  } catch (e) { window.oznam(String(e.message || e), { nadpis: 'Šablona se nesmazala', druh: 'chyba' }); }
+}
+
+// Jen rozvržení: texty pryč, z každé řady odstavců stejného stylu zůstane jeden prázdný
+// (nápověda pak řekne, co tam patří); prázdné oddělovače slok pryč.
+function vyprazdniTexty(obsah) {
+  const o = JSON.parse(JSON.stringify(obsah));
+  for (const r of o.content || []) {
+    if (r.type !== 'ramecek') continue;
+    const nove = [];
+    for (const p of r.content || []) {
+      if (!p.content || !p.content.length) continue;
+      if (nove.length && nove[nove.length - 1].attrs.styl === p.attrs.styl) continue;
+      nove.push({ type: 'odstavec', attrs: { ...p.attrs, znacka: null } });
+    }
+    r.content = nove.length ? nove : [{ type: 'odstavec', attrs: { styl: 'normalni' } }];
+  }
+  return o;
+}
+
+async function otevriUlozeniSablony() {
+  if (!KONTEXT || UKAZKA) return;
+  const okno = el('okno-ulozit-sablonu');
+  el('sablona-chyba').hidden = true;
+  el('sablona-nazev').value = KONTEXT.nazev || 'Moje šablona';
+  okno.hidden = false;
+  el('sablona-nazev').focus();
+  el('sablona-nazev').select();
+  const vlastni = await nactiSablony(true);
+  const plno = vlastni.length >= maxSablon;
+  el('sablona-limit').textContent = plno
+    ? `Vlastních šablon je už ${maxSablon} z ${maxSablon}. Další půjde uložit po smazání některé (Šablona… v liště strany).`
+    : `Vlastní šablony: ${vlastni.length} z ${maxSablon}.`;
+  el('sablona-ulozit').disabled = plno;
+}
+
+async function ulozSablonu(e) {
+  e.preventDefault();
+  const chyba = el('sablona-chyba');
+  const tlacitko = el('sablona-ulozit');
+  chyba.hidden = true;
+  const nazev = el('sablona-nazev').value.trim();
+  if (!nazev) { chyba.textContent = 'Šablona potřebuje název.'; chyba.hidden = false; return; }
+  const zdroj = zdrojStrany(KONTEXT.lp);
+  if (JSON.stringify(zdroj.obsah).includes('"src":"data:')) {
+    chyba.textContent = 'Obrázek na straně se ještě nenahrál. Nejdřív stranu uložte.';
+    chyba.hidden = false;
+    return;
+  }
+  if (el('sablona-vyprazdnit').checked) { zdroj.obsah = vyprazdniTexty(zdroj.obsah); zdroj.zlomy = {}; }
+  tlacitko.disabled = true;
+  try {
+    const d = await api('/api/navrh/sablony', 'POST', { nazev, zdroj });
+    (vlastniSablony = vlastniSablony || []).push(d.sablona);
+    vyplnStart();
+    el('okno-ulozit-sablonu').hidden = true;
+    kratkaZprava('Šablona uložená', d.vynechano ? `${nazev} · sken strany do šablony nepatří, vynechal se` : `${nazev} · najdete ji pod Šablona…`);
+    view.focus();
+  } catch (err) {
+    chyba.textContent = String(err.message || err);
+    chyba.hidden = false;
+  } finally {
+    tlacitko.disabled = false;
+  }
+}
+
+function napojSablony() {
+  const zavirani = [['okno-sablon', 'sablony-zavrit'], ['okno-ulozit-sablonu', 'ulozit-sablonu-zavrit']];
+  for (const [id, krizek] of zavirani) {
+    const okno = el(id);
+    const zavri = () => { okno.hidden = true; view.focus(); };
+    el(krizek).addEventListener('click', zavri);
+    okno.addEventListener('click', (e) => { if (e.target === okno) zavri(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !okno.hidden && !e.target.classList.contains('sablona-prejmenovat')) { e.stopPropagation(); e.preventDefault(); zavri(); }
+    }, true);
+  }
+  el('formular-sablony').addEventListener('submit', ulozSablonu);
+  el('start-sablony-zavrit').addEventListener('click', () => { startUkoncen = true; obnovStart(); view.focus(); });
+  vyplnStart();
+  nactiSablony().then(vyplnStart);
+  obnovStart();
+}
+
 let pridavaSe = false;
 async function pridejStrany() {
   if (pridavaSe || !KONTEXT || !KONTEXT.strana) return;
@@ -1561,8 +1897,7 @@ async function pridejStrany() {
   tlacitko.textContent = pocet > 1 ? `Přidává se 0 / ${pocet}…` : 'Přidává se…';
   chyba.hidden = true;
   try {
-    const zdroj = obsah === 'kopie' ? await zdrojKopie(+el('ns-kopie').value)
-      : zdrojNoveStrany(obsah === 'ukazka' ? prazdnyDokument(format()) : prazdnaStrana(format()));
+    const zdroj = obsah === 'kopie' ? await zdrojKopie(+el('ns-kopie').value) : zdrojSablony(najdiSablonu(el('ns-sablona').value));
     if (JSON.stringify(zdroj.obsah).includes('"src":"data:')) {
       throw new Error('Strana ke kopii má obrázek, který se ještě nenahrál. Nejdřív ji otevřete a uložte.');
     }
@@ -1592,6 +1927,7 @@ function napojPridaniStran() {
   // Výběr strany ke kopii rovnou zvolí „Kopie strany“.
   el('ns-kopie').addEventListener('input', () => { koren.querySelector('input[name="ns-obsah"][value="kopie"]').checked = true; });
   el('ns-kopie').addEventListener('focus', () => { koren.querySelector('input[name="ns-obsah"][value="kopie"]').checked = true; });
+  for (const u of ['input', 'focus']) el('ns-sablona').addEventListener(u, () => { koren.querySelector('input[name="ns-obsah"][value="sablona"]').checked = true; });
   el('ns-pridat').addEventListener('click', pridejStrany);
   el('nabidka-stran').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); pridejStrany(); } });
   document.addEventListener('pointerdown', (e) => {
@@ -2011,6 +2347,8 @@ const PRIKAZY = {
     stranka.querySelector('.ps-cislo-strany').scrollIntoView({ block: 'nearest', inline: 'nearest' });
   },
   zkratky: () => { el('okno-zkratek').hidden = false; el('zkratky-zavrit').focus(); },
+  sablony: () => { otevriSablony(); },
+  'ulozit-sablonu': () => { otevriUlozeniSablony(); },
   panel: () => prepniPanel(),
   'pismo-mensi': () => krokVelikosti(-1),
   'pismo-vetsi': () => krokVelikosti(1),
@@ -2316,6 +2654,7 @@ function obnovKontext(state) {
   } else if (druh === 'cislo') napisPopis(popis, 'Číslo strany', 'tažením posunout, přichytí se ke středu a k okrajům · platí pro všechny strany · Esc zruší výběr');
   else napisPopis(popis, 'Nic nevybráno', `strana ${nastaveni.format || 'A5'} · klik do textu ho upraví, klik na obrázek, náplast nebo číslo strany je vybere`);
 
+  if (typeof startUkoncen !== 'undefined') obnovStart();
   // Štítek nástroje nad stranou.
   const rezim = el('navrh-rezim');
   rezim.hidden = !nastroj;
@@ -2793,6 +3132,7 @@ obnovListovani();
 // Pro testy a ladění.
 // nahradTextem: test začíná od známého textu, ne od ukázkové písně.
 if (KONTEXT) napojPridaniStran();
+napojSablony();
 // Nová strana (/editor-strany/nova - z výběru strany nebo z editoru zpěvníku) se ve
 // zpěvníku založí hned při otevření, ne až prvním Uložit.
 if (KONTEXT && !KONTEXT.strana && !UKAZKA) ulozitStranu(false);

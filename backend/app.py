@@ -512,6 +512,8 @@ try:
         NavrzenaStrana,
         KnihovnaStylu,
         navrh_obrazky,
+        Sablona,
+        sablona_obrazky,
         Songbook,
         Author,
         User,
@@ -527,7 +529,7 @@ try:
         init_app,
     )
 except ImportError:  # fallback pro přímé spuštění skriptu
-    from models import Song, Obrazek, Strana, PisenNaStrane, NavrzenaStrana, KnihovnaStylu, navrh_obrazky, Songbook, Author, User, UserSongbookAccess, Pozvanka, Oznameni, PoradiZpevniku, Pratelstvi, LoginAttempt, ExportPokus, ZasahAdmina, ZpetnaVazba, db, init_app
+    from models import Song, Obrazek, Strana, PisenNaStrane, NavrzenaStrana, KnihovnaStylu, navrh_obrazky, Sablona, sablona_obrazky, Songbook, Author, User, UserSongbookAccess, Pozvanka, Oznameni, PoradiZpevniku, Pratelstvi, LoginAttempt, ExportPokus, ZasahAdmina, ZpetnaVazba, db, init_app
 try:
     from backend import verze as verze_webu
 except ImportError:
@@ -1106,6 +1108,7 @@ def smaz_osirele_obrazky(kandidati):
             or db.session.query(NavrzenaStrana.id).filter(db.or_(
                 NavrzenaStrana.pdf_id == obraz.id, NavrzenaStrana.nahled_id == obraz.id)).first()
             or db.session.query(navrh_obrazky.c.navrzena_id).filter(navrh_obrazky.c.image_id == obraz.id).first()
+            or db.session.query(sablona_obrazky.c.sablona_id).filter(sablona_obrazky.c.image_id == obraz.id).first()
             or db.session.query(Songbook.id).filter(db.or_(
                 Songbook.cover_preview_id == obraz.id,
                 Songbook.cover_front_outer_id == obraz.id,
@@ -1989,6 +1992,10 @@ def zrus_ucet(user, co_se_stalo, prevest_k=None):
                                                Pratelstvi.komu_id == uid)).delete()
     db.session.query(ExportPokus).filter_by(user_id=uid).delete()
     db.session.query(KnihovnaStylu).filter_by(user_id=uid).delete()
+    for sablona in Sablona.query.filter_by(user_id=uid):
+        soubory += [o.cesta for o in sablona.obrazky]
+        sablona.obrazky = []
+        db.session.delete(sablona)
     # Navržené strany ve sdílených a převedených zpěvnících zůstávají; nepoužité smaže
     # úklid (_uklid_neulozenych_navrhu).
     db.session.query(NavrzenaStrana).filter_by(vlastnik_id=uid).update({'vlastnik_id': None})
@@ -4125,6 +4132,7 @@ def _uklid_neulozenych_stran():
             ~db.session.query(NavrzenaStrana.id).filter(db.or_(
                 NavrzenaStrana.pdf_id == Obrazek.id, NavrzenaStrana.nahled_id == Obrazek.id)).exists(),
             ~db.session.query(navrh_obrazky.c.navrzena_id).filter(navrh_obrazky.c.image_id == Obrazek.id).exists(),
+            ~db.session.query(sablona_obrazky.c.sablona_id).filter(sablona_obrazky.c.image_id == Obrazek.id).exists(),
             ~db.session.query(Songbook.id).filter(db.or_(
                 Songbook.cover_preview_id == Obrazek.id,
                 Songbook.cover_front_outer_id == Obrazek.id,
@@ -4244,6 +4252,7 @@ NAVRH_MAX_ZDROJ = 2 * 1024 * 1024
 NAVRH_MAX_PDF = 5 * 1024 * 1024
 NAVRH_MAX_OBRAZEK = 8 * 1024 * 1024
 NAVRH_MAX_STYLY = 256 * 1024
+NAVRH_MAX_SABLON = 10           # vlastních šablon na účet (Aleš 27. 11.: bývá jedna na zpěvník)
 NAVRH_MAX_NAHLED = 1024 * 1024
 NAVRH_VERZE_ZDROJE = {2, 3}    # 3: vrstvy v `z`, sken jako podklad (2 převede editor)
 RE_OBRAZEK_NAVRHU = re.compile(r'^/navrh/obrazek/(\d+)$')
@@ -4496,6 +4505,86 @@ def styly_uctu():
         db.session.add(k)
     else:
         k.data, k.zmeneno = text_stylu, datetime.now()
+    db.session.commit()
+    return jsonify({'ok': True})
+
+
+def _sablona_json(s):
+    return {'id': s.id, 'nazev': s.nazev, 'zdroj': json.loads(s.zdroj)}
+
+
+def _vycisti_zdroj_sablony(zdroj):
+    """Zkontroluje zdroj šablony a vrátí (zdroj, obrázky, vynecháno). Šablona smí nést
+    jen vlastní obrázky účtu (logo, ozdoba) - sken strany ani cizí obrázek ne: patří
+    stránce, a kdyby zmizel, šablona by se rozbila. Takové prvky se vynechají."""
+    if not isinstance(zdroj, dict) or zdroj.get('verze') not in NAVRH_VERZE_ZDROJE:
+        raise ValueError('Neznámá verze zdroje strany.')
+    obsah = zdroj.get('obsah')
+    if not isinstance(obsah, dict) or obsah.get('type') != 'doc' or not isinstance(zdroj.get('nastaveni'), dict):
+        raise ValueError('Zdroj strany nemá obsah.')
+    obrazky, ponechane, vynechano = {}, [], 0
+    for uzel in obsah.get('content') or []:
+        if isinstance(uzel, dict) and uzel.get('type') == 'obrazek':
+            m = RE_OBRAZEK_NAVRHU.match(str((uzel.get('attrs') or {}).get('src', '')))
+            obraz = db.session.get(Obrazek, int(m.group(1))) if m else None
+            if (obraz is None or (uzel.get('attrs') or {}).get('podklad')
+                    or not obraz.cesta.startswith(f'uzivatele/{current_user.id}/navrh/')):
+                vynechano += 1
+                continue
+            obrazky[obraz.id] = obraz
+        ponechane.append(uzel)
+    zdroj = dict(zdroj, obsah=dict(obsah, content=ponechane))
+    return zdroj, list(obrazky.values()), vynechano
+
+
+@app.route('/api/navrh/sablony', methods=['GET', 'POST'])
+@login_required
+def sablony_uctu():
+    """Vlastní šablony stran účtu: seznam, nebo uložení nové (nazev, zdroj)."""
+    if not smi_navrhovat(current_user):
+        return jsonify({'ok': False, 'error': 'Editor stran je pro prémiové účty.'}), 403
+    if request.method == 'GET':
+        return jsonify({'ok': True, 'max': NAVRH_MAX_SABLON, 'sablony': [
+            _sablona_json(s) for s in Sablona.query.filter_by(user_id=current_user.id).order_by(Sablona.vytvoreno)]})
+    data = request.get_json(silent=True) or {}
+    nazev = str(data.get('nazev') or '').strip()[:80]
+    if not nazev:
+        return jsonify({'ok': False, 'error': 'Šablona potřebuje název.'}), 400
+    if Sablona.query.filter_by(user_id=current_user.id).count() >= NAVRH_MAX_SABLON:
+        return jsonify({'ok': False, 'error': f'Vlastních šablon může být nejvýš {NAVRH_MAX_SABLON}. '
+                                              'Nejdřív nějakou smažte.'}), 409
+    try:
+        zdroj, obrazky, vynechano = _vycisti_zdroj_sablony(data.get('zdroj'))
+    except (ValueError, TypeError) as chyba:
+        return jsonify({'ok': False, 'error': f'Neplatná strana: {chyba}'}), 400
+    text_zdroje = json.dumps(zdroj, ensure_ascii=False, separators=(',', ':'))
+    if len(text_zdroje.encode('utf-8')) > NAVRH_MAX_ZDROJ:
+        return jsonify({'ok': False, 'error': 'Strana je na šablonu příliš velká.'}), 413
+    s = Sablona(user_id=current_user.id, nazev=nazev, zdroj=text_zdroje, vytvoreno=datetime.now())
+    s.obrazky = obrazky
+    db.session.add(s)
+    db.session.commit()
+    return jsonify({'ok': True, 'sablona': _sablona_json(s), 'vynechano': vynechano}), 201
+
+
+@app.route('/api/navrh/sablony/<int:sablona_id>', methods=['PUT', 'DELETE'])
+@login_required
+def sablona_uctu(sablona_id):
+    """Přejmenování (PUT nazev) a smazání vlastní šablony."""
+    s = db.session.get(Sablona, sablona_id)
+    if s is None or s.user_id != current_user.id:
+        return jsonify({'ok': False, 'error': 'Šablona nenalezena.'}), 404
+    if request.method == 'PUT':
+        nazev = str((request.get_json(silent=True) or {}).get('nazev') or '').strip()[:80]
+        if not nazev:
+            return jsonify({'ok': False, 'error': 'Šablona potřebuje název.'}), 400
+        s.nazev = nazev
+        db.session.commit()
+        return jsonify({'ok': True, 'sablona': _sablona_json(s)})
+    # Obrázky hned nemazat - může je používat rozpracovaná (neuložená) strana. Nepoužité
+    # smaže denní úklid (_uklid_neulozenych_stran), do té doby se počítají do místa.
+    s.obrazky = []
+    db.session.delete(s)
     db.session.commit()
     return jsonify({'ok': True})
 

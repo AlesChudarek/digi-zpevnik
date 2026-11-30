@@ -686,6 +686,88 @@ def main():
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
             page.close()
 
+            print("\n── Šablony ──")
+            page, chyby = prihlas(br, base, EMAIL3)
+            with A.app.app_context():
+                uid3 = A.User.query.filter_by(email=EMAIL3).first().id
+                A.Sablona.query.filter_by(user_id=uid3).delete()
+                A.db.session.commit()
+                ids = [st.id for st in A.db.session.get(A.Songbook, ZPEVNIK).strany]
+            page.goto(base + f"/editor-strany/{ids[0]}")
+            editor_stran(page)
+            ok("strana s obsahem pruh Začít ze šablony nemá", page.is_hidden("#start-sablony"))
+            page.evaluate("document.querySelector('[data-prikaz=\"ulozit-sablonu\"]').click()")
+            page.wait_for_selector("#okno-ulozit-sablonu:not([hidden])")
+            page.wait_for_function("document.getElementById('sablona-limit').textContent.includes('0 z 10')", timeout=5000)
+            page.fill("#sablona-nazev", "Moje rozvržení")
+            page.click("#sablona-ulozit")
+            page.wait_for_selector("#okno-ulozit-sablonu", state="hidden")
+            with A.app.app_context():
+                sab = A.Sablona.query.filter_by(user_id=uid3).all()
+                zdroj_sab = json.loads(sab[0].zdroj) if sab else {}
+            texty = []
+            def projdi(u):
+                if u.get("type") == "text": texty.append(u["text"])
+                for d in u.get("content") or []: projdi(d)
+            projdi(zdroj_sab.get("obsah", {}))
+            ok("Uložit jako šablonu (jen rozvržení): šablona u účtu, bez textů", len(sab) == 1 and sab[0].nazev == "Moje rozvržení"
+               and not texty and zdroj_sab["obsah"]["content"], (len(sab), texty[:3]))
+
+            page.click("#nova-strana")
+            moznosti = page.evaluate("[...document.querySelectorAll('#ns-sablona option')].map(o => [o.value, o.textContent])")
+            ok("Přidat stranu nabízí šablony: 4 pro všechny a vlastní", [m[0] for m in moznosti][:4] == ["v:prazdna", "v:pisen", "v:dva-sloupce", "v:ukazka"]
+               and moznosti[-1][1] == "Moje rozvržení" and page.input_value("#ns-sablona") == "v:prazdna", moznosti)
+            page.select_option("#ns-sablona", "v:pisen")
+            page.click("#ns-pridat")
+            page.wait_for_function(f"!/editor-strany\\/{ids[0]}$/.test(location.pathname)", timeout=30000)
+            editor_stran(page)
+            role = page.evaluate("navrhStrany.view.state.doc.firstChild.toJSON().content.map(p => p.attrs.styl.replace(/-\\d+$/, ''))")
+            ok("nová strana ze šablony Píseň k vyplnění: název, autor, sloka, refrén, sloka", role == ["nadpis", "autor", "sloka", "refren", "sloka"], role)
+            ok("v prázdných odstavcích šedá nápověda", page.evaluate("[...document.querySelectorAll('.ps-prazdny')].map(s => s.dataset.napoveda)")
+               == ["Název písně", "Autor", "Sloka", "Refrén", "Sloka"])
+            ok("strana ze šablony k vyplnění pruh Začít ze šablony nemá", page.is_hidden("#start-sablony"))
+
+            page.click("#nova-strana")
+            page.select_option("#ns-sablona", "v:prazdna")
+            adresa = page.url
+            page.click("#ns-pridat")
+            page.wait_for_function(f"location.href !== {json.dumps(adresa)}", timeout=30000)
+            editor_stran(page)
+            ok("holá nová strana: nad ní pruh Začít ze šablony", page.is_visible("#start-sablony")
+               and page.locator("#start-sablony-seznam button").count() == 4, page.locator("#start-sablony-seznam button").all_inner_texts())
+            page.click("#start-sablony-seznam button:has-text('Moje rozvržení')")
+            ok("klik na šablonu v pruhu ji použije a pruh zmizí", page.is_hidden("#start-sablony")
+               and page.evaluate("navrhStrany.view.state.doc.childCount") == len(zdroj_sab["obsah"]["content"]))
+            page.keyboard.press("ControlOrMeta+z")
+            ok("Zpět vrátí holou stranu (pruh se už nevrátí)", page.evaluate("navrhStrany.view.state.doc.textContent") == ""
+               and page.evaluate("navrhStrany.view.state.doc.childCount") == 1 and page.is_hidden("#start-sablony"))
+
+            page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
+            page.wait_for_selector("#sablony-telo .sablona[data-sablona^='s:']")
+            karty = page.evaluate("[...document.querySelectorAll('#sablony-telo .sablona')].map(k => [k.dataset.sablona, k.querySelector('.sablona-nazev').textContent, k.querySelector('.sablona-nahled').getBoundingClientRect().height > 100])")
+            ok("okno Šablony: 4 pro všechny a vlastní, s náhledy", len(karty) == 5 and all(k[2] for k in karty) and karty[4][1] == "Moje rozvržení", karty)
+            page.click("#sablony-telo .sablona[data-sablona^='s:'] [data-akce=prejmenovat]")
+            page.fill(".sablona-prejmenovat", "Rozvržení zpěvníku")
+            page.press(".sablona-prejmenovat", "Enter")
+            page.wait_for_timeout(300)
+            with A.app.app_context():
+                ok("přejmenování v okně", A.Sablona.query.filter_by(user_id=uid3).first().nazev == "Rozvržení zpěvníku")
+            page.click("#sablony-telo .sablona[data-sablona^='s:'] [data-akce=smazat]")
+            page.click("#app-confirm-ok")
+            page.wait_for_function("!document.querySelector(\"#sablony-telo .sablona[data-sablona^='s:']\")", timeout=5000)
+            with A.app.app_context():
+                ok("smazání v okně (s potvrzením)", A.Sablona.query.filter_by(user_id=uid3).count() == 0)
+            page.keyboard.press("Escape")
+            limit = page.evaluate("""async () => { const z = navrhStrany.zdroj(); const kody = [];
+              for (let i = 0; i < 11; i++) { const r = await fetch('/api/navrh/sablony', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nazev: 'š' + i, zdroj: z }) }); kody.push(r.status); } return kody; }""")
+            ok("nejvýš 10 vlastních šablon (11. → 409)", limit == [201] * 10 + [409], limit)
+            with A.app.app_context():
+                A.Sablona.query.filter_by(user_id=uid3).delete()
+                A.db.session.commit()
+            ok("bez chyb JavaScriptu", not chyby, chyby[:3])
+            page.close()
+
             print("\n── účet bez prémia (člen sdíleného zpěvníku) ──")
             page, chyby = prihlas(br, base, EMAIL4)
             ok("Navrhnout je zašedlé", page.locator("#es-seznam .es-navrhnout").first.is_disabled())

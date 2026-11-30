@@ -217,6 +217,8 @@
     </div>
     {# Nic nevybráno: vlastnosti strany (jako klik na prázdnou stranu v grafických editorech). #}
     <div class="skupina" data-pro="strana">
+      <button type="button" class="s-popisem" data-prikaz="sablony" data-napoveda="Použít šablonu: obsah strany nahradí její rozvržení (Zpět ho vrátí)">Šablona…</button>
+      {% if kontext %}<button type="button" class="s-popisem" data-prikaz="ulozit-sablonu" data-napoveda="Uložit rozvržení této strany jako vlastní šablonu">Uložit jako šablonu…</button>{% endif %}
       <button type="button" class="s-popisem pripravuje" data-pripravuje="Pozadí strany (barva nebo obrázek)" data-napoveda="Pozadí strany - připravuje se">Pozadí</button>
       <button type="button" class="s-popisem pripravuje" data-pripravuje="Okraje sazby, mřížka a vodítka při přesunu prvků" data-napoveda="Vodítka a mřížka - připravuje se">Vodítka</button>
     </div>
@@ -226,6 +228,13 @@
 
   {# Zapnutý nástroj: štítek nahoře nad stranou (co nástroj dělá, × ho vypne).
      Leží nad plochou (stejná buňka mřížky), ne v ní - nic neposune. #}
+    {# Prázdná strana: pruh se šablonami nad stranou - zmizí, jakmile se začne psát. #}
+    <div class="start-sablony" id="start-sablony" hidden>
+      <span class="start-sablony-popis">Začít ze šablony:</span>
+      <span class="start-sablony-seznam" id="start-sablony-seznam"></span>
+      <button type="button" class="start-sablony-dalsi" data-prikaz="sablony">Všechny šablony…</button>
+      <button type="button" class="rezim-konec" id="start-sablony-zavrit" data-napoveda="Začít s prázdnou stranou" aria-label="Zavřít">×</button>
+    </div>
     <div class="navrh-rezim" id="navrh-rezim" hidden>
       <svg><use href="#i-akord"/></svg><span class="rezim-text"></span>
       <button type="button" class="rezim-konec" data-prikaz="vybrat" data-napoveda="Ukončit nástroj (Esc)" aria-label="Ukončit nástroj">×</button>
@@ -276,8 +285,7 @@
             <label><input type="radio" name="ns-kam" value="konec"> Na konec zpěvníku</label>
           </fieldset>
           <fieldset class="ns-volby"><legend>Obsah</legend>
-            <label><input type="radio" name="ns-obsah" value="prazdna" checked> Prázdná</label>
-            <label><input type="radio" name="ns-obsah" value="ukazka"> S ukázkovou písní</label>
+            <label class="ns-sablona"><input type="radio" name="ns-obsah" value="sablona" checked> Šablona <select id="ns-sablona" aria-label="Šablona nové strany"></select></label>
             <label class="ns-kopie"><input type="radio" name="ns-obsah" value="kopie"> Kopie strany <select id="ns-kopie" aria-label="Kterou stranu zkopírovat"></select></label>
           </fieldset>
           <label class="ns-pocet">Počet stran <input type="number" id="ns-pocet" min="1" max="20" value="1"></label>
@@ -377,6 +385,33 @@
   </div>
 
   {# Nabídka prvku (pravé tlačítko na obrázku nebo náplasti). #}
+  {# Šablony: výběr (vestavěné a vlastní, s náhledem) a uložení strany jako šablony. #}
+  <div class="nahled-cteni" id="okno-sablon" hidden>
+    <div class="zkratky-okno sablony-okno" role="dialog" aria-labelledby="sablony-nadpis">
+      <div class="nahled-cteni-hlava">
+        <strong id="sablony-nadpis">Šablony</strong>
+        <button type="button" id="sablony-zavrit" aria-label="Zavřít">×</button>
+      </div>
+      <p class="sablony-co" id="sablony-co"></p>
+      <div class="sablony-telo" id="sablony-telo"></div>
+    </div>
+  </div>
+  <div class="nahled-cteni" id="okno-ulozit-sablonu" hidden>
+    <form class="zkratky-okno sablona-formular" id="formular-sablony" role="dialog" aria-labelledby="ulozit-sablonu-nadpis">
+      <div class="nahled-cteni-hlava">
+        <strong id="ulozit-sablonu-nadpis">Uložit jako šablonu</strong>
+        <button type="button" id="ulozit-sablonu-zavrit" aria-label="Zavřít">×</button>
+      </div>
+      <div class="sablona-pole">
+        <label>Název šablony <input type="text" id="sablona-nazev" maxlength="80" autocomplete="off"></label>
+        <label class="sablona-zaskrt"><input type="checkbox" id="sablona-vyprazdnit" checked> Jen rozvržení: texty vyprázdnit (styly, rámečky, obrázky a náplasti zůstanou)</label>
+        <p class="sablony-co" id="sablona-limit"></p>
+        <p class="ns-chyba" id="sablona-chyba" hidden></p>
+        <div class="ns-akce"><button type="submit" class="hlavni" id="sablona-ulozit">Uložit šablonu</button></div>
+      </div>
+    </form>
+  </div>
+
   <div class="nabidka nabidka-prvku" id="nabidka-prvku" role="menu" hidden>
     <button type="button" role="menuitem" data-poradi="popredi"><svg><use href="#i-popredi"/></svg>Do popředí<kbd>Ctrl+Shift+↑</kbd></button>
     <button type="button" role="menuitem" data-poradi="dopredu"><svg><use href="#i-dopredu"/></svg>O vrstvu výš<kbd>Ctrl+↑</kbd></button>

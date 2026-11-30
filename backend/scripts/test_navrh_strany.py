@@ -1322,6 +1322,12 @@ def test_pristup(p, base):
     test_vrstvy_ukazky(page)
     test_uchyty_naplasti(page)
     test_otoceni_a_zamek(page, 'chromium')
+    page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
+    page.wait_for_selector('#sablony-telo .sablona')
+    ok('ukázka: okno Šablony jen se 4 šablonami pro všechny, bez ukládání vlastních',
+       page.locator('#sablony-telo .sablona').count() == 4 and page.locator('#sablony-telo h3').all_inner_texts() == ['PRO VŠECHNY']
+       and page.locator('[data-prikaz="ulozit-sablonu"]').count() == 0, page.locator('#sablony-telo h3').all_inner_texts())
+    page.keyboard.press('Escape')
     page.wait_for_timeout(400)
     ok('a vejde se bez přetečení', page.evaluate("document.querySelectorAll('.ps-ramecek.pretece').length") == 0
        and page.evaluate("document.querySelector('.ps-obrazek img').naturalWidth") > 0)

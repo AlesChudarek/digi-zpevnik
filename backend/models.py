@@ -233,6 +233,29 @@ class NavrzenaStrana(db.Model):
     obrazky = db.relationship("Obrazek", secondary=navrh_obrazky)
 
 
+sablona_obrazky = db.Table(
+    "sablona_obrazky",
+    db.Column("sablona_id", db.Integer, db.ForeignKey("sablony.id"), primary_key=True),
+    db.Column("image_id", db.Integer, db.ForeignKey("images.id"), primary_key=True, index=True),
+)
+
+
+class Sablona(db.Model):
+    """Vlastní šablona strany (editor stran): zdroj strany jako u navržené strany, bez
+    PDF a náhledu (náhled se kreslí ze zdroje). Nejvýš NAVRH_MAX_SABLON na účet; sama
+    se do místa nepočítá, obrázky v ní ano (jako nahrané - viz zabrane_misto). Vestavěné
+    šablony jsou v kódu editoru (sablony.js)."""
+
+    __tablename__ = "sablony"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    nazev = db.Column(db.String, nullable=False)
+    zdroj = db.Column(db.Text, nullable=False)
+    vytvoreno = db.Column(db.DateTime, nullable=False)
+    obrazky = db.relationship("Obrazek", secondary=sablona_obrazky, lazy="select")
+
+
 class KnihovnaStylu(db.Model):
     """Styly odstavců účtu (štětce v editoru stran): JSON { id: vzhled }. Strana si nese
     kopii verze, kterou je namalovaná, takže změna knihovny hotové strany nemění."""

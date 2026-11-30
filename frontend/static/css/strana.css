@@ -578,6 +578,13 @@
   width: var(--sirka-znacky); margin-left: calc(-1 * var(--sirka-znacky));
   font-weight: 700; font-style: normal; white-space: nowrap;
 }
+/* Nápověda v prázdném odstavci (prazdne.js): „Název písně“, „Sloka“… šedě, jen editor.
+   Absolutně bez souřadnic = na místě kurzoru, nic neodsune; prázdný odstavec značku sloky
+   (::before u .ps-zacatek) nikdy nemá. */
+.ps-prazdny::before {
+  content: attr(data-napoveda); position: absolute; color: #a6a6a6; pointer-events: none;
+  user-select: none; -webkit-user-select: none; font-style: normal; white-space: nowrap;
+}
 /* Nabídka zopakovat refrén: šedý text u kurzoru, Tab ji vloží. */
 .ps-nabidka { color: #9a9a9a; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .ps-nabidka-klavesa {
@@ -689,6 +696,52 @@
   display: inline-block; box-sizing: border-box; width: var(--sirka-znacky);
   margin-left: calc(-1 * var(--sirka-znacky)); font-weight: 700; font-style: normal; white-space: nowrap;
 }
+
+/* Šablony (navrh.js): pruh nad prázdnou stranou, okno výběru s náhledy, uložení. */
+.start-sablony {
+  grid-area: plocha; align-self: start; justify-self: center; position: relative; z-index: 20;
+  max-width: calc(100% - 20px); box-sizing: border-box; margin-top: 8px; display: flex; align-items: center; gap: 6px;
+  padding: 4px 4px 4px 12px; background: var(--panel-bg, #fff); color: var(--panel-text, #222);
+  border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); font-size: 13px; flex-wrap: wrap;
+}
+.start-sablony[hidden], .navrh.s-nastrojem .start-sablony { display: none; }
+.start-sablony-popis { font-weight: 600; }
+.start-sablony-seznam { display: flex; gap: 4px; flex-wrap: wrap; }
+.start-sablony button {
+  border: 0; border-radius: 999px; padding: 5px 11px; font: inherit; cursor: pointer;
+  background: var(--panel-btn-bg, #f0f0f0); color: var(--panel-btn-text, #333);
+}
+@media (hover: hover) { .start-sablony button:hover { background: rgba(26, 115, 232, 0.14); color: var(--akcent); } }
+.start-sablony .start-sablony-dalsi { background: transparent; color: var(--akcent); }
+.start-sablony .rezim-konec { width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
+.sablony-okno { width: min(820px, 100%); }
+.sablony-co { margin: 0; padding: 4px 20px 0; font-size: 13px; color: var(--panel-muted, #666); }
+.sablony-telo { overflow-y: auto; padding: 8px 20px 20px; }
+.sablony-telo h3 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--panel-muted, #666); margin: 12px 0 8px; }
+.sablony-mrizka { display: grid; grid-template-columns: repeat(auto-fill, 132px); gap: 16px; }
+.sablona-prejmenovat { font: inherit; font-size: 13px; padding: 2px 4px; border: 1px solid var(--ram); border-radius: 4px; width: 100%; box-sizing: border-box; }
+.sablona { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sablona-volba { padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.sablona-nahled { position: relative; width: 100%; overflow: hidden; background: #fff; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.sablona-nahled > .stranka { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: none; pointer-events: none; }
+@media (hover: hover) { .sablona-volba:hover .sablona-nahled { box-shadow: 0 0 0 2px var(--akcent); } }
+.sablona-nazev { font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sablona-akce { position: absolute; right: 4px; top: 4px; display: flex; gap: 2px; }
+.sablona-akce button {
+  width: 26px; height: 26px; border: 0; border-radius: 6px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.92); color: #333; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.sablona-akce button svg { width: 15px; height: 15px; }
+.sablona-akce .nebezpecne { color: #b00020; }
+.sablony-prazdno { font-size: 13px; color: var(--panel-muted, #666); margin: 0; }
+.sablona-formular { width: min(460px, 100%); }
+.sablona-pole { display: flex; flex-direction: column; gap: 12px; padding: 12px 20px 18px; font-size: 14px; }
+.sablona-pole > label:first-child { display: flex; flex-direction: column; gap: 6px; }
+.sablona-pole input[type="text"] { font: inherit; padding: 7px 9px; border: 1px solid var(--ram); border-radius: 6px; background: var(--panel-bg, #fff); color: inherit; }
+.sablona-zaskrt { display: flex; gap: 8px; align-items: flex-start; }
+.sablona-pole .sablony-co { padding: 0; }
+.sablona-pole .hlavni { height: 34px; padding: 0 18px; border: 0; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; background: var(--brand-dark, #1b5e20); color: #fff; }
+.sablona-pole .hlavni:disabled { opacity: 0.6; cursor: default; }
 
 /* Okno náhledu čtení. */
 .nahled-cteni {

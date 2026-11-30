@@ -376,6 +376,38 @@ export function prazdnaStrana(format) {
   ]);
 }
 
+// Šablona Píseň k vyplnění: prázdné odstavce v rolích (nápověda prazdne.js je popíše).
+export function pisenKVyplneni(format) {
+  const okraj = format.okraj;
+  const o = (styl) => N.odstavec.create({ styl });
+  return N.doc.create(null, [
+    N.ramecek.create({ x: okraj, y: okraj, w: format.sirka - 2 * okraj, h: format.vyska - 2 * okraj },
+      [o('nadpis'), o('autor'), o('sloka'), o('refren'), o('sloka')]),
+  ]);
+}
+
+// Šablona Píseň ve dvou sloupcích: název a autor přes celou šířku, pod nimi dva rámečky.
+export function pisenDvaSloupce(format) {
+  const okraj = format.okraj, mezera = 6;
+  const sirka = format.sirka - 2 * okraj, hlava = 22;
+  const sloupec = (sirka - mezera) / 2, vyska = format.vyska - 2 * okraj - hlava - 2;
+  const o = (styl) => N.odstavec.create({ styl });
+  return N.doc.create(null, [
+    N.ramecek.create({ x: okraj, y: okraj, w: sirka, h: hlava }, [o('nadpis'), o('autor')]),
+    N.ramecek.create({ x: okraj, y: okraj + hlava + 2, w: sloupec, h: vyska, z: 1 }, [o('sloka'), o('refren')]),
+    N.ramecek.create({ x: okraj + sloupec + mezera, y: okraj + hlava + 2, w: sloupec, h: vyska, z: 2 }, [o('sloka'), o('refren')]),
+  ]);
+}
+
+// Vestavěné šablony (pro všechny, v kódu - nezabírají místo). Obsah (tabulka) přibude
+// s podporou tabulek (TODO).
+export const VESTAVENE_SABLONY = [
+  { id: 'prazdna', nazev: 'Prázdná', doc: (f) => prazdnaStrana(f) },
+  { id: 'pisen', nazev: 'Píseň k vyplnění', doc: (f) => pisenKVyplneni(f) },
+  { id: 'dva-sloupce', nazev: 'Píseň ve dvou sloupcích', doc: (f) => pisenDvaSloupce(f) },
+  { id: 'ukazka', nazev: 'Ukázková píseň', doc: (f) => prazdnyDokument(f) },
+];
+
 // Strana s ukázkovou písní.
 export function prazdnyDokument(format) {
   const okraj = format.okraj;

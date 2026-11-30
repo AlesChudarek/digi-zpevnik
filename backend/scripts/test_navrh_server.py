@@ -300,15 +300,43 @@ def main():
     ok("a načte je zpátky", premium.get("/api/navrh/styly").get_json()["styly"] == styly)
     ok("účet bez prémia styly neuloží", bezny.put("/api/navrh/styly", json={"styly": styly}).status_code == 403)
 
+    print("\n── šablony ──")
+    kod, ob = nahraj_obrazek(premium)
+    kod, ob2 = nahraj_obrazek(premium)
+    zs = zdroj([ob["url"], "/navrh/obrazek/999999"])
+    zs["obsah"]["content"].append({"type": "obrazek", "attrs": {"src": ob2["url"], "podklad": True, "x": 0, "y": 0, "w": 148, "h": 210}})
+    ok("účet bez prémia šablony nemá", bezny.get("/api/navrh/sablony").status_code == 403
+       and bezny.post("/api/navrh/sablony", json={"nazev": "x", "zdroj": zs}).status_code == 403)
+    r = premium.post("/api/navrh/sablony", json={"nazev": "Moje", "zdroj": zs})
+    d = r.get_json() or {}
+    obrazky_sab = [u["attrs"]["src"] for u in d.get("sablona", {}).get("zdroj", {}).get("obsah", {}).get("content", []) if u["type"] == "obrazek"]
+    ok("šablona se uloží jen s vlastním obrázkem: sken (podklad) a cizí obrázek vynechá",
+       r.status_code == 201 and d["vynechano"] == 2 and obrazky_sab == [ob["url"]], (r.status_code, d.get("vynechano"), obrazky_sab))
+    sid = d.get("sablona", {}).get("id")
+    ok("bez názvu → 400", premium.post("/api/navrh/sablony", json={"nazev": " ", "zdroj": zs}).status_code == 400)
+    ok("cizí šablonu nejde přejmenovat ani smazat", admin.put(f"/api/navrh/sablony/{sid}", json={"nazev": "x"}).status_code == 404
+       and admin.delete(f"/api/navrh/sablony/{sid}").status_code == 404)
+    ok("přejmenování", premium.put(f"/api/navrh/sablony/{sid}", json={"nazev": "Nové jméno"}).get_json()["sablona"]["nazev"] == "Nové jméno")
+    ok("seznam", [x["nazev"] for x in premium.get("/api/navrh/sablony").get_json()["sablony"]] == ["Nové jméno"])
+    with A.app.app_context():
+        obr_sab = A.db.session.get(A.Obrazek, ob["id"]).cesta
+        obr_skenu = A.db.session.get(A.Obrazek, ob2["id"]).cesta
+    for c in (obr_sab, obr_skenu):
+        os.utime(OBRAZKY / c, (0, 0))
+    nahraj_obrazek(premium)                                  # spustí úklid
+    ok("úklid obrázek šablony nesmaže (vynechaný sken ano)", (OBRAZKY / obr_sab).exists() and not (OBRAZKY / obr_skenu).exists())
+
     print("\n── zrušení účtu ──")
     with A.app.app_context():
         A.zrus_ucet(A.db.session.get(A.User, 3), "Zpěvník {nazev} byl smazán.")
         navrh = A.db.session.get(A.NavrzenaStrana, n1["id"])
         ok("verze v kopii u jiného účtu zůstane, bez vlastníka", navrh is not None and navrh.vlastnik_id is None)
         ok("knihovna stylů zrušeného účtu zmizí", A.db.session.get(A.KnihovnaStylu, 3) is None)
+        ok("šablony zrušeného účtu zmizí", A.Sablona.query.filter_by(user_id=3).count() == 0)
         ok("strana v kopii dál ukazuje na verzi",
            [st.navrzena_id for st in A.db.session.get(A.Songbook, nova.id).strany] == [n1["id"]])
     ok("PDF strany v kopii zůstalo", (OBRAZKY / pdf1).exists())
+    ok("i s obrázkem šablony", not (OBRAZKY / obr_sab).exists())
 
     shutil.rmtree(TMP, ignore_errors=True)
     if selhani:

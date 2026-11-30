@@ -1171,6 +1171,16 @@ kdo maže.
       5. [ ] šablona zpěvníku (styly pro celý zpěvník), číslo strany, obrázky
          v rámečcích + obtékání vlevo/vpravo, vodítka při přesunu rámečků
       6. [ ] ChordPro tam i zpět, vložení „akordů nad textem“ z webu
+      6b. [ ] **tabulky v editoru stran** (obsah zpěvníku, rejstřík) - až budou, přidat
+         vestavěnou šablonu **Obsah** (Aleš 27. 11.: obsah by byl fajn, zatím chybí tabulky).
+      6c. [X] (30. 11.) **šablony stran**: vestavěné pro všechny (Prázdná, Píseň k vyplnění,
+         Píseň ve dvou sloupcích, Ukázková píseň; titulní ne - to je obálka) a vlastní, nejvýš
+         10 na účet (Aleš: bývá jedna na zpěvník). Vlastní je zdroj strany v tabulce `sablony`,
+         sama se do místa nepočítá, obrázky v ní ano (jen vlastní, sken se vynechá; úklid je
+         nesmaže). Kde: pruh „Začít ze šablony“ nad holou stranou, Přidat stranu, lišta Strana
+         (Šablona… / Uložit jako šablonu… s volbou „jen rozvržení“). Prázdné odstavce mají
+         všude šedou nápovědu podle stylu („Název písně“, „Sloka“…) - Aleš: uvidíme, jak to
+         bude vypadat.
       7. [X] (25. 11.) nasazení jako verze 3.0.0 (s Zpětnou vazbou a Novinkami; záloha DB
          na serveru v zalohy/pred-nasazenim/zpevnik-pred-3.0.0.db)
       **Editor stran jako samostatná stránka** (rozhodnuto s Alešem 11. 11.; nahrazuje
