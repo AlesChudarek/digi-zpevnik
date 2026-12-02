@@ -1171,6 +1171,9 @@ kdo maže.
       5. [ ] šablona zpěvníku (styly pro celý zpěvník), číslo strany, obrázky
          v rámečcích + obtékání vlevo/vpravo, vodítka při přesunu rámečků
       6. [ ] ChordPro tam i zpět, vložení „akordů nad textem“ z webu
+      6a. [ ] **vzhled celého zpěvníku** (dřív štítek „Připravuje se: Šablona zpěvníku“ v panelu,
+         2. 12. odebraný - pletl se se šablonami stran): jedny styly pro všechny strany zpěvníku,
+         změna stylu se projeví na všech jeho stranách.
       6b. [ ] **tabulky v editoru stran** (obsah zpěvníku, rejstřík) - až budou, přidat
          vestavěnou šablonu **Obsah** (Aleš 27. 11.: obsah by byl fajn, zatím chybí tabulky).
       6c. [X] (30. 11.) **šablony stran**: vestavěné pro všechny (Prázdná, Píseň k vyplnění,

@@ -317,7 +317,11 @@ def main():
     ok("cizí šablonu nejde přejmenovat ani smazat", admin.put(f"/api/navrh/sablony/{sid}", json={"nazev": "x"}).status_code == 404
        and admin.delete(f"/api/navrh/sablony/{sid}").status_code == 404)
     ok("přejmenování", premium.put(f"/api/navrh/sablony/{sid}", json={"nazev": "Nové jméno"}).get_json()["sablona"]["nazev"] == "Nové jméno")
-    ok("seznam", [x["nazev"] for x in premium.get("/api/navrh/sablony").get_json()["sablony"]] == ["Nové jméno"])
+    ok("seznam: uložená a jednou přidaná Ukázková strana", [x["nazev"] for x in premium.get("/api/navrh/sablony").get_json()["sablony"]] == ["Nové jméno", "Ukázková strana"])
+    with A.app.app_context():
+        uk = A.Sablona.query.filter_by(user_id=3, nazev="Ukázková strana").first()
+    premium.delete(f"/api/navrh/sablony/{uk.id}")
+    ok("smazaná Ukázková strana se nevrátí", [x["nazev"] for x in premium.get("/api/navrh/sablony").get_json()["sablony"]] == ["Nové jméno"])
     with A.app.app_context():
         obr_sab = A.db.session.get(A.Obrazek, ob["id"]).cesta
         obr_skenu = A.db.session.get(A.Obrazek, ob2["id"]).cesta

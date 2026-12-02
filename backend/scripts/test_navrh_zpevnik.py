@@ -691,6 +691,7 @@ def main():
             with A.app.app_context():
                 uid3 = A.User.query.filter_by(email=EMAIL3).first().id
                 A.Sablona.query.filter_by(user_id=uid3).delete()
+                A.db.session.get(A.User, uid3).sablona_ukazky = False
                 A.db.session.commit()
                 ids = [st.id for st in A.db.session.get(A.Songbook, ZPEVNIK).strany]
             page.goto(base + f"/editor-strany/{ids[0]}")
@@ -698,7 +699,11 @@ def main():
             ok("strana s obsahem pruh Začít ze šablony nemá", page.is_hidden("#start-sablony"))
             page.evaluate("document.querySelector('[data-prikaz=\"ulozit-sablonu\"]').click()")
             page.wait_for_selector("#okno-ulozit-sablonu:not([hidden])")
-            page.wait_for_function("document.getElementById('sablona-limit').textContent.includes('0 z 10')", timeout=5000)
+            page.wait_for_function("document.getElementById('sablona-limit').textContent.includes('1 z 10')", timeout=5000)
+            with A.app.app_context():
+                uk = A.Sablona.query.filter_by(user_id=uid3, nazev="Ukázková strana").first()
+                ok("účet s přístupem k šablonám má mezi vlastními Ukázkovou stranu (i s logem a náplastmi)",
+                   uk is not None and "/static/img/ukazka/logo.png" in uk.zdroj and uk.zdroj.count('"tvar"') == 3)
             page.fill("#sablona-nazev", "Moje rozvržení")
             page.click("#sablona-ulozit")
             page.wait_for_selector("#okno-ulozit-sablonu", state="hidden")
@@ -710,13 +715,17 @@ def main():
                 if u.get("type") == "text": texty.append(u["text"])
                 for d in u.get("content") or []: projdi(d)
             projdi(zdroj_sab.get("obsah", {}))
+            sab = [x for x in sab if x.nazev != "Ukázková strana"]
+            zdroj_sab = json.loads(sab[0].zdroj) if sab else {}
+            texty = []
+            projdi(zdroj_sab.get("obsah", {}))
             ok("Uložit jako šablonu (jen rozvržení): šablona u účtu, bez textů", len(sab) == 1 and sab[0].nazev == "Moje rozvržení"
                and not texty and zdroj_sab["obsah"]["content"], (len(sab), texty[:3]))
 
             page.click("#nova-strana")
             moznosti = page.evaluate("[...document.querySelectorAll('#ns-sablona option')].map(o => [o.value, o.textContent])")
-            ok("Přidat stranu nabízí šablony: 4 pro všechny a vlastní", [m[0] for m in moznosti][:4] == ["v:prazdna", "v:pisen", "v:dva-sloupce", "v:ukazka"]
-               and moznosti[-1][1] == "Moje rozvržení" and page.input_value("#ns-sablona") == "v:prazdna", moznosti)
+            ok("Přidat stranu nabízí šablony: 3 pro všechny a vlastní (Ukázková strana a uložená)", [m[0] for m in moznosti][:3] == ["v:prazdna", "v:pisen", "v:dva-sloupce"]
+               and [m[1] for m in moznosti][3:] == ["Ukázková strana", "Moje rozvržení"] and page.input_value("#ns-sablona") == "v:prazdna", moznosti)
             page.select_option("#ns-sablona", "v:pisen")
             page.click("#ns-pridat")
             page.wait_for_function(f"!/editor-strany\\/{ids[0]}$/.test(location.pathname)", timeout=30000)
@@ -735,28 +744,45 @@ def main():
             editor_stran(page)
             ok("holá nová strana: nad ní pruh Začít ze šablony", page.is_visible("#start-sablony")
                and page.locator("#start-sablony-seznam button").count() == 4, page.locator("#start-sablony-seznam button").all_inner_texts())
+            # Sken strany (podklad) pruh nevadí a šablona ho nechá ležet.
+            page.evaluate("""(() => { const v = navrhStrany.view; const N = v.state.schema.nodes;
+              v.dispatch(v.state.tr.insert(0, N.obrazek.create({ src: '/static/img/ukazka/logo.png', podklad: true, x: 0, y: 0, w: 148, h: 43 }))); })()""")
+            ok("strana se skenem (bez textu) pruh Začít ze šablony má", page.is_visible("#start-sablony"))
             page.click("#start-sablony-seznam button:has-text('Moje rozvržení')")
+            ok("šablona přes sken: sken zůstane vespod", page.evaluate("navrhStrany.view.state.doc.firstChild.attrs.podklad") is True)
             ok("klik na šablonu v pruhu ji použije a pruh zmizí", page.is_hidden("#start-sablony")
-               and page.evaluate("navrhStrany.view.state.doc.childCount") == len(zdroj_sab["obsah"]["content"]))
+               and page.evaluate("navrhStrany.view.state.doc.childCount") == len(zdroj_sab["obsah"]["content"]) + 1)
             page.keyboard.press("ControlOrMeta+z")
-            ok("Zpět vrátí holou stranu (pruh se už nevrátí)", page.evaluate("navrhStrany.view.state.doc.textContent") == ""
-               and page.evaluate("navrhStrany.view.state.doc.childCount") == 1 and page.is_hidden("#start-sablony"))
+            ok("Zpět vrátí stranu před šablonou (pruh se už nevrátí)", page.evaluate("navrhStrany.view.state.doc.textContent") == ""
+               and page.evaluate("navrhStrany.view.state.doc.childCount") == 2 and page.is_hidden("#start-sablony"))
 
             page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
             page.wait_for_selector("#sablony-telo .sablona[data-sablona^='s:']")
             karty = page.evaluate("[...document.querySelectorAll('#sablony-telo .sablona')].map(k => [k.dataset.sablona, k.querySelector('.sablona-nazev').textContent, k.querySelector('.sablona-nahled').getBoundingClientRect().height > 100])")
-            ok("okno Šablony: 4 pro všechny a vlastní, s náhledy", len(karty) == 5 and all(k[2] for k in karty) and karty[4][1] == "Moje rozvržení", karty)
-            page.click("#sablony-telo .sablona[data-sablona^='s:'] [data-akce=prejmenovat]")
+            ok("okno Šablony: 3 pro všechny a 2 vlastní, s náhledy", len(karty) == 5 and all(k[2] for k in karty)
+               and [k[1] for k in karty[3:]] == ["Ukázková strana", "Moje rozvržení"], karty)
+            page.click("#sablony-telo .sablona:has-text('Ukázková strana') .sablona-volba")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            with A.app.app_context():
+                posledni = A.NavrzenaStrana.query.order_by(A.NavrzenaStrana.id.desc()).first()
+            ok("strana z Ukázkové strany jde uložit (logo ukázky, náplasti, přes sken)", "/static/img/ukazka/logo.png" in posledni.zdroj
+               and posledni.zdroj.count('"tvar"') == 3, posledni.id)
+            page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
+            page.wait_for_selector("#sablony-telo .sablona:has-text('Moje rozvržení')")
+            page.click("#sablony-telo .sablona:has-text('Moje rozvržení') [data-akce=prejmenovat]")
             page.fill(".sablona-prejmenovat", "Rozvržení zpěvníku")
             page.press(".sablona-prejmenovat", "Enter")
             page.wait_for_timeout(300)
             with A.app.app_context():
-                ok("přejmenování v okně", A.Sablona.query.filter_by(user_id=uid3).first().nazev == "Rozvržení zpěvníku")
-            page.click("#sablony-telo .sablona[data-sablona^='s:'] [data-akce=smazat]")
-            page.click("#app-confirm-ok")
-            page.wait_for_function("!document.querySelector(\"#sablony-telo .sablona[data-sablona^='s:']\")", timeout=5000)
+                ok("přejmenování v okně", A.Sablona.query.filter_by(user_id=uid3, nazev="Rozvržení zpěvníku").count() == 1)
+            for nazev in ("Rozvržení zpěvníku", "Ukázková strana"):
+                page.click(f"#sablony-telo .sablona:has-text('{nazev}') [data-akce=smazat]")
+                page.click("#app-confirm-ok")
+                page.wait_for_function(f"![...document.querySelectorAll('#sablony-telo .sablona-nazev')].some(n => n.textContent === {json.dumps(nazev)})", timeout=5000)
             with A.app.app_context():
-                ok("smazání v okně (s potvrzením)", A.Sablona.query.filter_by(user_id=uid3).count() == 0)
+                ok("smazání v okně (s potvrzením), i Ukázkové strany", A.Sablona.query.filter_by(user_id=uid3).count() == 0)
+            ok("smazaná Ukázková strana se nevrátí", page.evaluate("fetch('/api/navrh/sablony').then(r => r.json()).then(d => d.sablony.length)") == 0)
             page.keyboard.press("Escape")
             limit = page.evaluate("""async () => { const z = navrhStrany.zdroj(); const kody = [];
               for (let i = 0; i < 11; i++) { const r = await fetch('/api/navrh/sablony', { method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -1648,12 +1648,14 @@ function jePrazdnaStrana() {
 }
 
 // Holá strana: nanejvýš jeden rámeček s jedním prázdným odstavcem (nová prázdná
-// strana) - ne strana ze šablony k vyplnění, ta už rozvržení má.
+// strana), i nad skenem (podklad se nepočítá) - ne strana ze šablony k vyplnění, ta už
+// rozvržení má.
 function jeHolaStrana() {
-  const d = view.state.doc;
-  if (d.childCount === 0) return true;
-  if (d.childCount > 1) return false;
-  const r = d.firstChild;
+  const prvky = [];
+  view.state.doc.forEach((n) => { if (!(n.type === N.obrazek && n.attrs.podklad)) prvky.push(n); });
+  if (prvky.length === 0) return true;
+  if (prvky.length > 1) return false;
+  const r = prvky[0];
   return r.type === N.ramecek && r.childCount === 1 && r.firstChild.content.size === 0;
 }
 
@@ -1689,7 +1691,10 @@ function pouzijSablonu(s) {
   const doc = dokumentZeZdroje(z);
   nastaveni = { ...nastaveni, styly: { ...nastaveni.styly, ...z.nastaveni.styly } };
   pouzijNastaveni();
-  const tr = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, doc.content);
+  // Sken strany (podklad) zůstane - šablona se položí přes něj.
+  const podklady = [];
+  view.state.doc.forEach((n) => { if (n.type === N.obrazek && n.attrs.podklad) podklady.push(n); });
+  const tr = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, [...podklady, ...doc.content.content]);
   tr.setSelection(TextSelection.atStart(tr.doc));
   view.dispatch(tr.scrollIntoView());
   // Psaní hned potom je další krok Zpět (jinak by se slilo s použitím šablony).

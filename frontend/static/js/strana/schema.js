@@ -405,8 +405,9 @@ export const VESTAVENE_SABLONY = [
   { id: 'prazdna', nazev: 'Prázdná', doc: (f) => prazdnaStrana(f) },
   { id: 'pisen', nazev: 'Píseň k vyplnění', doc: (f) => pisenKVyplneni(f) },
   { id: 'dva-sloupce', nazev: 'Píseň ve dvou sloupcích', doc: (f) => pisenDvaSloupce(f) },
-  { id: 'ukazka', nazev: 'Ukázková píseň', doc: (f) => prazdnyDokument(f) },
 ];
+// Ukázková strana (s obrázkem a náplastmi) není vestavěná: server ji každému účtu jednou
+// přidá mezi vlastní (backend/ukazkova_sablona.json), dá se smazat.
 
 // Strana s ukázkovou písní.
 export function prazdnyDokument(format) {

@@ -684,7 +684,8 @@ def _dopln_chybejici_sloupce():
                                  ('verze_prihlaseni', 'INTEGER NOT NULL DEFAULT 0'),
                                  ('zamceno_od', 'DATETIME'), ('zamky_email', 'DATETIME'),
                                  ('nemazat', 'BOOLEAN NOT NULL DEFAULT 0'),
-                                 ('neaktivita_email', 'DATETIME'), ('novinky_videne', 'TEXT')):
+                                 ('neaktivita_email', 'DATETIME'), ('novinky_videne', 'TEXT'),
+                                 ('sablona_ukazky', 'BOOLEAN NOT NULL DEFAULT 0')):
                 if uzivatele and sloupec not in uzivatele:
                     db.session.execute(text(f"ALTER TABLE users ADD COLUMN {sloupec} {typ}"))
                     db.session.commit()
@@ -4256,6 +4257,9 @@ NAVRH_MAX_SABLON = 10           # vlastních šablon na účet (Aleš 27. 11.: b
 NAVRH_MAX_NAHLED = 1024 * 1024
 NAVRH_VERZE_ZDROJE = {2, 3}    # 3: vrstvy v `z`, sken jako podklad (2 převede editor)
 RE_OBRAZEK_NAVRHU = re.compile(r'^/navrh/obrazek/(\d+)$')
+# Obrázky ukázky (logo v ukázkové šabloně) - statické, pro všechny, do místa se nepočítají.
+RE_OBRAZEK_UKAZKY = re.compile(r'^/static/img/ukazka/[\w.-]+\.png$')
+UKAZKOVA_SABLONA = Path(__file__).parent / 'ukazkova_sablona.json'
 
 
 def smi_navrhovat(user) -> bool:
@@ -4352,7 +4356,10 @@ def _obrazky_ve_zdroji(uzel, ids):
     """Id obrázků navržené strany, na které zdroj odkazuje (uzly `obrazek`)."""
     if isinstance(uzel, dict):
         if uzel.get('type') == 'obrazek':
-            m = RE_OBRAZEK_NAVRHU.match(str((uzel.get('attrs') or {}).get('src', '')))
+            src = str((uzel.get('attrs') or {}).get('src', ''))
+            m = RE_OBRAZEK_NAVRHU.match(src)
+            if not m and RE_OBRAZEK_UKAZKY.match(src):
+                return ids
             if not m:
                 raise ValueError('Obrázek ve straně musí být nahraný přes /api/navrh/obrazek.')
             ids.add(int(m.group(1)))
@@ -4509,6 +4516,22 @@ def styly_uctu():
     return jsonify({'ok': True})
 
 
+def _pridej_ukazkovou_sablonu(user):
+    """Ukázková strana (obrázek, náplasti, akordy) jako vlastní šablona - jednou za život
+    účtu; smazaná se nevrátí (Aleš 2. 12.: méně praktická, ale ukáže, co šablona unese)."""
+    if user.sablona_ukazky:
+        return
+    user.sablona_ukazky = True
+    try:
+        zdroj = UKAZKOVA_SABLONA.read_text(encoding='utf-8')
+        if Sablona.query.filter_by(user_id=user.id).count() < NAVRH_MAX_SABLON:
+            db.session.add(Sablona(user_id=user.id, nazev='Ukázková strana', vytvoreno=datetime.now(),
+                                   zdroj=json.dumps(json.loads(zdroj), ensure_ascii=False, separators=(',', ':'))))
+    except (OSError, ValueError):
+        app.logger.exception('Ukázková šablona se nenačetla')
+    db.session.commit()
+
+
 def _sablona_json(s):
     return {'id': s.id, 'nazev': s.nazev, 'zdroj': json.loads(s.zdroj)}
 
@@ -4525,7 +4548,11 @@ def _vycisti_zdroj_sablony(zdroj):
     obrazky, ponechane, vynechano = {}, [], 0
     for uzel in obsah.get('content') or []:
         if isinstance(uzel, dict) and uzel.get('type') == 'obrazek':
-            m = RE_OBRAZEK_NAVRHU.match(str((uzel.get('attrs') or {}).get('src', '')))
+            src = str((uzel.get('attrs') or {}).get('src', ''))
+            if RE_OBRAZEK_UKAZKY.match(src) and not (uzel.get('attrs') or {}).get('podklad'):
+                ponechane.append(uzel)
+                continue
+            m = RE_OBRAZEK_NAVRHU.match(src)
             obraz = db.session.get(Obrazek, int(m.group(1))) if m else None
             if (obraz is None or (uzel.get('attrs') or {}).get('podklad')
                     or not obraz.cesta.startswith(f'uzivatele/{current_user.id}/navrh/')):
@@ -4544,6 +4571,7 @@ def sablony_uctu():
     if not smi_navrhovat(current_user):
         return jsonify({'ok': False, 'error': 'Editor stran je pro prémiové účty.'}), 403
     if request.method == 'GET':
+        _pridej_ukazkovou_sablonu(current_user)
         return jsonify({'ok': True, 'max': NAVRH_MAX_SABLON, 'sablony': [
             _sablona_json(s) for s in Sablona.query.filter_by(user_id=current_user.id).order_by(Sablona.vytvoreno)]})
     data = request.get_json(silent=True) or {}

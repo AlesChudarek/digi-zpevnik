@@ -116,6 +116,8 @@ class User(db.Model, UserMixin):
     # Novinky: poslední verze s novými funkcemi (x.y.0), kterou účet viděl. Tečka
     # u účtu svítí, dokud není stejná jako nejnovější taková verze (verze.py).
     novinky_videne = db.Column(db.String, nullable=True)
+    # Ukázková šablona (obrázek, náplasti, akordy) se přidá jednou - kdo ji smaže, nevrátí se.
+    sablona_ukazky = db.Column(db.Boolean, nullable=False, default=False)
 
     def get_id(self):
         return f"{self.id}:{self.verze_prihlaseni or 0}"
