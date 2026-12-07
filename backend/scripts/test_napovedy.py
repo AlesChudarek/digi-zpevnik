@@ -121,7 +121,10 @@ def main():
                                  (f"/songbook/{BOOK}", "čtečka"),
                                  ("/search", "hledání")]:
                 page.goto(base + cesta)
-                page.wait_for_load_state("networkidle")
+                # Hledání renderuje výsledky na serveru, stačí goto (čeká na load).
+                # networkidle tam čekal na dotahování náhledů a v souběžné sadě padal.
+                if cesta != "/search":
+                    page.wait_for_load_state("networkidle")
                 zbytky = page.evaluate("""() => ({
                   data_tooltip: document.querySelectorAll('[data-tooltip]').length,
                   tooltip_text: document.querySelectorAll('.tooltip-text').length,
@@ -277,7 +280,6 @@ def main():
 
             print("\n── hledání: bublina u krajního sloupce ──")
             page.goto(base + "/search")
-            page.wait_for_load_state("networkidle")
             page.wait_for_timeout(800)
             kotva = page.evaluate("""() => {
               const p = [...document.querySelectorAll('#results-table [data-napoveda]')].pop();
@@ -451,7 +453,6 @@ def main():
             zkontroluj(dp.url == adresa and dp.locator(".akce-nabidka:not([hidden])").count() == 1,
                        "ťuknutí na název otevře nabídku ▾, ne čtečku", dp.url)
             dp.goto(base + "/search?q=a")
-            dp.wait_for_load_state("networkidle")
             duvod = '.napoveda-duvod[data-napoveda="Nelze odstranit z veřejného zpěvníku"]'
             if dp.locator(duvod).count():
                 dp.locator(duvod).first.tap()
@@ -476,7 +477,6 @@ def main():
             zkontroluj(page.evaluate("() => document.getElementById('toc-modal').style.display") != "flex",
                        "Esc zavře obsah ve čtečce")
             page.goto(base + "/search")
-            page.wait_for_load_state("networkidle")
             page.locator(".action-btn.add:not(.disabled)").first.click()
             page.wait_for_selector(".sb-picker-overlay")
             page.mouse.move(5, 5)

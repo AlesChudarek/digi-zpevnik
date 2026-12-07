@@ -134,6 +134,19 @@ AUDIT = """(kde) => {
 }"""
 
 
+def ustal(page, selektor=None):
+    """Počká na prvek a pak, až doběhnou přechody a animace - barvy se měří až v klidu.
+
+    Dřív tu byly pevné pauzy (~9 s na motiv, 12 motivů) a čekání na networkidle, které
+    v souběžné sadě padalo na načítání náhledů. Nekonečné animace (točící se kolečko)
+    se nepočítají, ty by nedoběhly nikdy."""
+    if selektor:
+        page.wait_for_selector(selektor, state="visible", timeout=15000)
+    page.wait_for_function("""() => document.fonts.status === 'loaded' &&
+      document.getAnimations().every(a => a.playState !== 'running' ||
+        a.effect.getTiming().iterations === Infinity)""", timeout=15000)
+
+
 def main():
     try:
         from playwright.sync_api import sync_playwright
@@ -155,54 +168,51 @@ def main():
                 page.goto(base + "/login")
                 page.fill('input[name="email"]', "user@test.com")
                 page.fill('input[name="password"]', PASSWORD)
-                page.click('button[type="submit"], input[type="submit"]')
-                page.wait_for_load_state("networkidle")
-                page.evaluate(f"() => window.setDzTheme('{motiv}')")
-                page.wait_for_timeout(300)
+                with page.expect_navigation():
+                    page.click('button[type="submit"], input[type="submit"]')
+                with page.expect_response(lambda r: "/api/nastaveni/tema" in r.url):
+                    page.evaluate(f"() => window.setDzTheme('{motiv}')")
 
                 vysl = []
                 page.goto(base + "/my-songbooks")
-                page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(600)
+                ustal(page)
                 vysl += page.evaluate(AUDIT, "moje zpěvníky")
                 # Vyskakovací okna (css/okna.css): sdílení a potvrzení
                 if page.locator(".btn-share").count():
                     page.evaluate("() => document.querySelector('.btn-share').click()")
-                    page.wait_for_timeout(700)
+                    ustal(page, "#share-cancel-btn")
                     vysl += page.evaluate(AUDIT, "okno sdílení")
                     page.evaluate("() => document.getElementById('share-cancel-btn').click()")
                 page.evaluate("() => { window.showConfirm('Smazat zpěvník? Smazání nejde vrátit.', 'Smazat', { nebezpecne: true }); }")
-                page.wait_for_timeout(300)
+                ustal(page, "#app-confirm-overlay[aria-hidden=false]")
                 vysl += page.evaluate(AUDIT, "potvrzení")
                 page.evaluate("() => document.getElementById('app-confirm-cancel').click()")
                 for druh in ("chyba", "varovani"):
                     page.evaluate(f"() => {{ oznam('Změna by překročila limit místa.', {{ druh: '{druh}', nadpis: 'Uložení se nepovedlo' }}); }}")
-                    page.wait_for_timeout(200)
+                    ustal(page, ".oznameni-zaclona .okno")
                     vysl += page.evaluate(AUDIT, f"oznámení ({druh})")
                     page.keyboard.press("Escape")
-                page.wait_for_timeout(200)
+                    page.wait_for_selector(".oznameni-zaclona", state="detached")
                 page.evaluate("() => document.querySelector('.btn-edit').click()")
-                page.wait_for_timeout(2200)
+                ustal(page, "#es-seznam .es-strana")
                 vysl += page.evaluate(AUDIT, "editor zpěvníku")
                 page.goto(base + "/search")
-                page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(900)
+                ustal(page, ".action-btn.add")
                 vysl += page.evaluate(AUDIT, "hledání")
                 # Telefon: kartičky a tlačítka řazení (na 1280 px schované)
                 page.set_viewport_size({"width": 390, "height": 900})
-                page.wait_for_timeout(300)
+                ustal(page)
                 vysl += page.evaluate(AUDIT, "hledání (telefon)")
                 page.set_viewport_size({"width": 1280, "height": 900})
                 page.goto(base + f"/songbook/{BOOK}")
-                page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(1200)
+                ustal(page, "#download-toggle")
                 page.evaluate("() => toggleToc()")
-                page.wait_for_timeout(900)
+                ustal(page, "#toc-modal")
                 vysl += page.evaluate(AUDIT, "čtečka + obsah")
                 page.evaluate("() => toggleToc()")
-                page.wait_for_timeout(300)
-                page.evaluate("() => document.getElementById('download-toggle').click()")
-                page.wait_for_timeout(1200)
+                with page.expect_response(lambda r: "/export-hotove" in r.url):
+                    page.evaluate("() => document.getElementById('download-toggle').click()")
+                ustal(page, ".stahovani-zaclona")
                 vysl += page.evaluate(AUDIT, "okno stahování")
                 nalezy[motiv] = vysl
                 ctx.close()

@@ -270,8 +270,9 @@ def main():
              '    strany[0], strany[1] = strany[1], strany[0]\n'
              '    prerovnej_strany(sb, strany)\n'
              '    db.session.commit()\n'
-             f'    schedule_export_warm("{BOOK}")\n'
-             '    time.sleep(25)\n'],
+             # Vlákno schedule_export_warm není daemon a čeká na proces skládání,
+             # takže tenhle skript skončí, až je nové PDF hotové - čekat netřeba.
+             f'    schedule_export_warm("{BOOK}")\n'],
             env=env, capture_output=True, text=True)
         po = {p.name for p in EXPORTS_DIR.glob(f"{BOOK}-*.pdf")}
         nove = po - pred
@@ -460,7 +461,8 @@ def main():
         # Editor volal předgenerování jen při uložení struktury a při smazání písně.
         # Přidání písně ze seznamu přitom taky přidává strany, takže klíč se změnil
         # a předpřipravené PDF přestalo platit - další stažení čekalo na skládání.
-        pockej_na_export(admin, f"/songbook/{BOOK}/export-status/pdf")
+        # Jen doběhnout rozdělané (zámky). Na stav exportu se tu čekat nedá: cache
+        # smazal souběh, nic se nestaví a stav by do vypršení limitu (120 s) hlásil idle.
         while list(EXPORTS_DIR.glob("*.lock")):
             time.sleep(0.3)
         cizi = subprocess.run(
