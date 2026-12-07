@@ -12,6 +12,17 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.1.0 · 7. 12. 2026
+
+Šablony stran v editoru.
+
+- Šablony stran: novou stranu jde začít z připravené šablony - píseň k vyplnění,
+  píseň ve dvou sloupcích nebo ukázková strana.
+- Vlastní šablony: hotovou stranu jde uložit jako šablonu a použít znovu
+  (až deset šablon).
+- Prázdné řádky v editoru napovídají šedým textem, co do nich patří.
+- Nový zpěvník jde založit přímo z editoru strany, rovnou s první stranou.
+
 ## 3.0.0 · 25. 11. 2026
 
 Vlastní strany zpěvníku: editor stran s akordy.
