@@ -376,6 +376,9 @@ export class PrvekView {
       t.nove.y = Math.min(Math.max(zaokrouhli(p.y + dy), -M), vyska + M - p.h);
     }
     this.nastav(t.nove);
+    // Tah mění jen styl, dokument až po puštění - spojnice akordů (a cokoli dalšího, co
+    // se kreslí podle polohy textu) se musí překreslit průběžně.
+    if (this.volby.priTahu) this.volby.priTahu();
   }
 
   // Velikost za úchyt `u` (n, ne, e…) v osách prvku (i otočeného): protější strana / roh

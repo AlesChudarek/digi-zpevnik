@@ -442,6 +442,18 @@ export class OvladacAkordu {
     let pos = predAkordy(doc, res.pos);
     // Vlastní pozice akordu i hranice hned za ním znamenají „beze změny“.
     if (pos === t.pos || pos === t.pos + 1) return null;
+    // Přesunout jen na znak, který se při tažení zvýrazní, a jen když je akord opravdu
+    // u něj. posAtCoords vrací nejbližší pozici i daleko od textu (konec řádku, kde
+    // žádný znak k zvýraznění není) - akord puštěný stranou pak přeskočil jinam, než
+    // ukazovalo zvýraznění.
+    const znak = kotevniZnak(doc, pos);
+    if (!znak) return null;
+    let a, b;
+    try { a = this.view.coordsAtPos(znak[0], 1); b = this.view.coordsAtPos(znak[1], -1); } catch (_) { return null; }
+    const tol = t.pismo * this.meritko() * 0.5;
+    const vpravo = b.top === a.top && b.left > a.left ? b.left : a.left + t.pismo * this.meritko() * 0.6;
+    const x = r.left + 1;
+    if (y < a.top - tol || y > a.bottom + tol || x < a.left - tol || x > vpravo + tol) return null;
     return pos;
   }
 

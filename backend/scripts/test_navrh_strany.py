@@ -457,6 +457,18 @@ def test_prohlizece(p, base, jmeno):
     page.keyboard.press(f'{MOD}+z')
     a = J('T.akordy()')
     ok('Zpět vrátí tažení jedním krokem', a[0]['n'] == pred['n'] and a[0]['znak'] == 'u', a)
+    # Puštěný daleko od textu (za koncem řádku): kotva zůstane, kde ji ukazovalo
+    # zvýraznění. Dřív posAtCoords našel nejbližší pozici a akord přeskočil jinam.
+    r = J('T.akord(0)')
+    page.mouse.move(r['x'] + 3, r['y'] + 3)
+    page.mouse.down()
+    page.mouse.move(r['x'] + 303, r['y'] + 3, steps=6)
+    zvyr = J("[...document.querySelectorAll('.kotva-znak')].map(e => e.textContent).join('')")
+    page.mouse.up()
+    page.wait_for_timeout(100)
+    a = J('T.akordy()')
+    ok('daleko od textu drží akord původní znak (jak ukazuje zvýraznění)', zvyr == 'u' and a[0]['znak'] == 'u', (zvyr, a[0]))
+    page.keyboard.press(f'{MOD}+z')
 
     # Smazání kotevního znaku: akord přejde na další znak a blikne.
     J(f"T.kurzor(T.akordy()[0].pos + 2)")
@@ -1179,11 +1191,22 @@ def test_otoceni_a_zamek(page, jmeno):
     # Kolečko se Shiftem: po 15° (směr od středu ke kolečku je otočení).
     import math
     stred = J("(() => { const r = document.querySelector('.ps-ramecek.aktivni').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    # S nástrojem Akord jsou vidět spojnice všech akordů - při otáčení musí jít s textem.
+    J('navrhStrany.prepniRezimAkordu(true)')
     o = uchyt('.ps-uchyty.aktivni[data-druh=ramecek]', 'otoc')
     page.keyboard.down('Shift')
     page.mouse.move(*o); page.mouse.down()
-    page.mouse.move(stred[0] - 200 * math.sin(math.radians(14)), stred[1] + 200 * math.cos(math.radians(14)), steps=8); page.mouse.up()
+    page.mouse.move(stred[0] - 200 * math.sin(math.radians(14)), stred[1] + 200 * math.cos(math.radians(14)), steps=8)
+    page.wait_for_timeout(50)
+    spoj = J("""(() => { const o = document.querySelector('.spojnice').getBoundingClientRect();
+      const ls = [...document.querySelectorAll('.spojnice line.vse')].filter(l => l.style.display !== 'none');
+      let max = 0; document.querySelectorAll('.akord-kotva').forEach((k, i) => { const a = k.querySelector('.akord').getBoundingClientRect(), l = ls[i];
+        if (l) max = Math.max(max, Math.hypot(+l.getAttribute('x2') + o.left - a.left, +l.getAttribute('y2') + o.top - a.bottom)); });
+      return { car: ls.length, odchylka: Math.round(max * 10) / 10 }; })()""")
+    page.mouse.up()
     page.keyboard.up('Shift')
+    J('navrhStrany.prepniRezimAkordu(false)')
+    ok('spojnice akordů se při otáčení rámečku hýbou s ním', spoj['car'] > 0 and spoj['odchylka'] < 1, spoj)
     a2 = J(R)
     ok('kolečko pod rámečkem ho otočí (se Shiftem po 15°)', a2['otoceni'] == 15 and 'rotate(15deg)' in J("document.querySelector('.ps-ramecek').style.transform"), a2)
     delka = J("navrhStrany.view.state.doc.textContent.length")

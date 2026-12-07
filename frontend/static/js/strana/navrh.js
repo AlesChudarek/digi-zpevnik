@@ -503,7 +503,8 @@ const vrstvaUchytu = () => {
   if (!v) { v = document.createElement('div'); v.className = 'ps-uchyty-vrstva'; stranka.appendChild(v); }
   return v;
 };
-const prvek = (n, v, g) => new PrvekView(n, v, g, { meritko: () => meritko, rozmer: plocha, presah: () => format().sirka, vrstvaUchytu });
+const prvek = (n, v, g) => new PrvekView(n, v, g, { meritko: () => meritko, rozmer: plocha, presah: () => format().sirka, vrstvaUchytu,
+  priTahu: () => ovladac.prekresliSpojnici() });
 
 // Protější strana pro úpravu ve dvojstraně: rozdělaná z prohlížeče (ke stejné verzi),
 // uložená verze, sken jako podklad, nebo prázdná strana - stejně jako při otevření samotné.
