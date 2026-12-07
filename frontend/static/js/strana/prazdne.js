@@ -2,9 +2,9 @@
 // stylu, jen v editoru (čtečka ani PDF dekorace nemají). Prázdná strana nebo šablona
 // k vyplnění tak říká, co kam patří.
 //
-// Prázdný odstavec hned za neprázdným odstavcem stejné role je oddělovač slok (nebo
-// nový řádek téže sloky) - tam nápověda není. U refrénu taky ne, když už v rámečku
-// nějaký refrén je: tam šedě nabízí jeho kopii sloky.js.
+// Bez nápovědy jsou prázdné řádky v textu: oddělovač slok (prázdný řádek mezi texty -
+// má styl následující sloky, třeba Refrén) a nový řádek za textem stejné role. U refrénu
+// taky ne, když už v rámečku nějaký refrén je: tam šedě nabízí jeho kopii sloky.js.
 
 import { Plugin, PluginKey, Decoration, DecorationSet } from 'prosemirror';
 
@@ -18,10 +18,12 @@ function dekorace(doc, role) {
     if (ramecek.type.name !== 'ramecek' || ramecek.attrs.presah) return;
     let predchozi = null;
     let refren = false;
-    ramecek.forEach((p, offP) => {
+    ramecek.forEach((p, offP, i) => {
       const r = role(p.attrs.styl);
       if (p.type.name === 'odstavec' && p.content.size === 0) {
-        const oddelovac = predchozi && predchozi.content.size > 0 && role(predchozi.attrs.styl) === r;
+        const dalsi = i + 1 < ramecek.childCount ? ramecek.child(i + 1) : null;
+        const zaTextem = predchozi && predchozi.content.size > 0;
+        const oddelovac = zaTextem && ((dalsi && dalsi.content.size > 0) || role(predchozi.attrs.styl) === r);
         const text = NAPOVEDY_PRAZDNYCH[r];
         if (text && !oddelovac && !(r === 'refren' && refren)) {
           // Třída a text v atributu, kreslí CSS (::before) - ne vložený prvek: ten v prázdném

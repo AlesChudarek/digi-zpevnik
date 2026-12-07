@@ -756,16 +756,43 @@ def main():
             ok("Zpět vrátí stranu před šablonou (pruh se už nevrátí)", page.evaluate("navrhStrany.view.state.doc.textContent") == ""
                and page.evaluate("navrhStrany.view.state.doc.childCount") == 2 and page.is_hidden("#start-sablony"))
 
+            # Smazání posledního rámečku: kurzor nikde, psaní nový rámeček nezaloží.
+            ram = page.evaluate("(() => { const r = document.querySelector('.ps-ramecek').getBoundingClientRect(); return [r.left + 20, r.top + 10]; })()")
+            page.mouse.click(*ram)
+            page.click(".ps-ramecek.aktivni .ps-prvek-smazat")
+            page.keyboard.type("x")
+            ok("smazaný poslední rámeček: nic vybrané a psaní nový rámeček nezaloží", page.locator(".ps-ramecek").count() == 0
+               and page.evaluate("document.getElementById('navrh').dataset.vyber") == "nic" and page.evaluate("navrhStrany.view.state.doc.textContent") == "")
+            page.keyboard.press("ControlOrMeta+z")
+            # Skočit na stranu téhož zpěvníku s neuloženou úpravou: jako listování, bez ptaní.
+            page.evaluate("(() => { const v = navrhStrany.view; v.dispatch(v.state.tr.insertText('Q', 2)); })()")
+            page.click(".jina-strana")
+            page.wait_for_selector(".vs-strany .vs-strana")
+            ok("v okně z editoru není šipka zpět na zpěvníky", page.is_hidden(".vs-zpet"))
+            cil = page.get_attribute(f".vs-strana[data-strana='{ids[0]}']", "href")
+            page.click(f".vs-strana[data-strana='{ids[0]}']")
+            page.wait_for_url(f"**{cil}", timeout=15000)
+            editor_stran(page)
+            ok("Skočit na stranu téhož zpěvníku: bez okna Odejít bez uložení, úprava zůstala v prohlížeči",
+               page.url.endswith(cil) and page.is_hidden("#app-confirm-overlay")
+               and page.evaluate("document.getElementById('neulozene-jinde').hidden") is False)
+
             page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
             page.wait_for_selector("#sablony-telo .sablona[data-sablona^='s:']")
             karty = page.evaluate("[...document.querySelectorAll('#sablony-telo .sablona')].map(k => [k.dataset.sablona, k.querySelector('.sablona-nazev').textContent, k.querySelector('.sablona-nahled').getBoundingClientRect().height > 100])")
             ok("okno Šablony: 3 pro všechny a 2 vlastní, s náhledy", len(karty) == 5 and all(k[2] for k in karty)
                and [k[1] for k in karty[3:]] == ["Ukázková strana", "Moje rozvržení"], karty)
             page.click("#sablony-telo .sablona:has-text('Ukázková strana') .sablona-volba")
+            ok("po šabloně není nic vybrané (ani náplast)", page.evaluate("document.getElementById('navrh').dataset.vyber") == "nic"
+               and page.evaluate("[...document.querySelectorAll('.ps-uchyty')].every(u => getComputedStyle(u).display === 'none')"))
+            ok("v Ukázkové straně šedá nápověda není (prázdné řádky mezi slokami jsou oddělovače)",
+               page.evaluate("document.querySelectorAll('.ps-prazdny').length") == 0, page.evaluate("[...document.querySelectorAll('.ps-prazdny')].map(p => p.dataset.napoveda)"))
             page.click('[data-prikaz="ulozit"]')
+            page.wait_for_selector("#app-confirm-overlay", state="visible")     # rozdělaná strana ze skoku: uložit i ji
+            page.click("#app-confirm-save")
             page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
             with A.app.app_context():
-                posledni = A.NavrzenaStrana.query.order_by(A.NavrzenaStrana.id.desc()).first()
+                posledni = A.db.session.get(A.Strana, ids[0]).navrzena
             ok("strana z Ukázkové strany jde uložit (logo ukázky, náplasti, přes sken)", "/static/img/ukazka/logo.png" in posledni.zdroj
                and posledni.zdroj.count('"tvar"') == 3, posledni.id)
             page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")

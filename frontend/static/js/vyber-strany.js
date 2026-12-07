@@ -97,7 +97,9 @@
   }
 
   async function ukazStrany(id) {
-    okno.zpet.hidden = false;
+    // Zpět na zpěvníky jen na stránce s výběrem; okno z editoru ukazuje strany tohoto
+    // zpěvníku (jiný zpěvník se otevírá jinudy).
+    okno.zpet.hidden = !okno.naStrance;
     okno.telo.innerHTML = '<p class="vs-prazdno">Načítá se…</p>';
     const d = await nacti('/api/navrh/vyber?zpevnik=' + encodeURIComponent(id));
     if (!d) return;
@@ -117,6 +119,7 @@
   window.VyberStrany = {
     otevri(volby = {}) {
       postav(volby.misto || null);
+      okno.naStrance = !!volby.misto;
       okno.zaclona.hidden = false;
       if (volby.zpevnik) ukazStrany(volby.zpevnik); else ukazZpevniky();
     },

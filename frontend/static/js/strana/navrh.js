@@ -711,6 +711,11 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
     // Nástroj Akord pracuje s textem: vybraný obrázek nebo náplast ho vypne (jedním klikem
     // z akordů na náplast, ne nejdřív do textu a pak znovu).
     if (rezimAkordu && tr.selectionSet && vybranyAtom(view.state)) { prepniRezimAkordu(false); return; }
+    // Kurzor mimo rámeček (smazaný poslední rámeček): nic vybrané. Psaní by jinak samo
+    // založilo nový rámeček ve výchozí poloze.
+    // Stejně sken (podklad), který se vybral sám (po smazání rámečku nad ním) - ten jde
+    // vybrat jen Alt+klikem.
+    if (!zvlastniVyber && vyberMimoPrvky(view.state)) { zrusVyber(); return; }
     aktualizujListu();
   },
 });
@@ -1610,10 +1615,13 @@ function sNapovedami(zdroj) {
   for (const r of z.obsah.content || []) {
     if (r.type !== 'ramecek' || !r.content) continue;
     let pred = null;
-    for (const p of r.content) {
+    const plne = r.content.map((p) => !!(p.content && p.content.length));
+    for (const [i, p] of r.content.entries()) {
       const rr = roleZ(p.attrs && p.attrs.styl);
-      const prazdny = !p.content || !p.content.length;
-      if (prazdny && !(pred && !pred.prazdny && pred.role === rr) && NAPOVEDY_PRAZDNYCH[rr]) {
+      const prazdny = !plne[i];
+      // Stejné pravidlo jako v editoru (prazdne.js): prázdné řádky v textu bez nápovědy.
+      const oddelovac = pred && !pred.prazdny && (plne[i + 1] || pred.role === rr);
+      if (prazdny && !oddelovac && NAPOVEDY_PRAZDNYCH[rr]) {
         p.content = [{ type: 'text', text: NAPOVEDY_PRAZDNYCH[rr], marks: [{ type: 'barva', attrs: { c: '#a6a6a6' } }] }];
       }
       pred = { prazdny, role: rr };
@@ -1695,15 +1703,15 @@ function pouzijSablonu(s) {
   const podklady = [];
   view.state.doc.forEach((n) => { if (n.type === N.obrazek && n.attrs.podklad) podklady.push(n); });
   const tr = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, [...podklady, ...doc.content.content]);
-  tr.setSelection(TextSelection.atStart(tr.doc));
-  view.dispatch(tr.scrollIntoView());
-  // Psaní hned potom je další krok Zpět (jinak by se slilo s použitím šablony).
+  view.dispatch(tr);
+  // Psaní potom je další krok Zpět (jinak by se slilo s použitím šablony).
   view.dispatch(closeHistory(view.state.tr));
   startUkoncen = true;
   el('okno-sablon').hidden = true;
   obnovStart();
   zalohuj();
-  view.focus();
+  // Po šabloně není nic vybrané (ne první náplast) - do textu se klikne.
+  zrusVyber();
 }
 
 function mrizkaSablon(telo, nadpis, seznam, vlastni) {
@@ -2058,6 +2066,15 @@ if (KONTEXT) {
     if (href.startsWith('#') || href.startsWith('javascript:')) return;
     const cil = new URL(a.href, location.href);
     if (cil.origin !== location.origin) return;
+    // Jiná strana téhož zpěvníku (Skočit na stranu): jako listování - rozdělaná úprava
+    // zůstane v prohlížeči, nikdo se neptá. Editor se neopouští.
+    if (/^\/editor-strany\/(\d+|nova)$/.test(cil.pathname)
+        && (/^\/editor-strany\/\d+$/.test(cil.pathname) ? KONTEXT.strany.some((x) => `/editor-strany/${x.id}` === cil.pathname)
+          : cil.searchParams.get('zpevnik') === KONTEXT.zpevnik)) {
+      e.preventDefault();
+      jdiNa(cil.pathname + cil.search);
+      return;
+    }
     const jine = jineKoncepty();
     if (!neulozeno() && !jine.length) return;
     e.preventDefault();
@@ -2671,6 +2688,14 @@ function obnovKontext(state) {
   }
 }
 
+// Výběr, který nic neupravuje: kurzor mimo rámeček (smazaný poslední rámeček - psaní by
+// samo založilo nový rámeček) nebo sken (podklad), který se vybral sám, ne Alt+klikem.
+function vyberMimoPrvky(state) {
+  const s = state.selection;
+  return (s instanceof TextSelection && s.$from.depth === 0)
+    || (s instanceof NodeSelection && !!s.node.attrs.podklad && vybranoAltem !== s.from);
+}
+
 // Zrušení výběru (klik na prázdné místo, Esc) a výběr čísla strany: editor bez fokusu,
 // ať klávesy (Delete) nesahají na prvek, který tam ProseMirror drží.
 function zrusVyber() {
@@ -3089,6 +3114,8 @@ window.addEventListener('resize', () => { nastavVysku(); if (!meritkoRucne) nast
 // Klik do textu nebo na prvek dá editoru fokus a tím i běžný výběr.
 view.dom.addEventListener('focus', () => {
   if (!zvlastniVyber) return;
+  // Fokus po smazání posledního rámečku (tlačítko × ho vrací) výběr neobnoví.
+  if (vyberMimoPrvky(view.state)) { view.dom.blur(); return; }
   zvlastniVyber = null;
   cisloStrany.nastavVybrane(false);
   aktualizujListu();
