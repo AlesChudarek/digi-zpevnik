@@ -2252,7 +2252,6 @@ function prepniRezimAkordu(zapnout = !rezimAkordu) {
   koren.classList.toggle('rezim-akordu', rezimAkordu);
   // Akordy slok (doplnit / smazat) jsou v panelu Akordy - s nástrojem je mít po ruce.
   if (zapnout) prepniZalozku('akordy');
-  if (!rezimAkordu) skryjNabidkuSloky();
   aktualizujListu();
   ovladac.prekresliSpojnici();
 }
@@ -2260,27 +2259,7 @@ function prepniRezimAkordu(zapnout = !rezimAkordu) {
 // --- akordy podle předchozí sloky ------------------------------------------------------
 // Sloka bez akordů je dostane z nejbližší sloky s akordy (navrhy-akordu.js), sloka
 // s akordy je může smazat. Celé jde vrátit jedním Zpět. Akce jsou v panelu Akordy
-// (seznam všech slok strany) a s nástrojem Vložit akordy i jako tlačítko nad slokou pod
-// myší / s kurzorem (jde vypnout).
-
-const nabidkaSloky = document.createElement('div');
-nabidkaSloky.className = 'nabidka-sloky';
-nabidkaSloky.hidden = true;
-obal.appendChild(nabidkaSloky);
-let slokaNabidky = null;
-let odlozenaNabidka = null;
-const KLIC_NABIDKY = 'navrh-nabidka-u-slok';
-let nabidkaUSlok = (() => { try { return localStorage.getItem(KLIC_NABIDKY) !== 'ne'; } catch (_) { return true; } })();
-
-function skryjNabidkuSloky() {
-  clearTimeout(odlozenaNabidka);
-  nabidkaSloky.hidden = true;
-  slokaNabidky = null;
-}
-
-function slokaNaPozici(pos) {
-  return slokyDokumentu(view.state.doc, role).find((s) => pos >= s.od && pos <= s.do) || null;
-}
+// (seznam všech slok strany).
 
 // Co jde se slokou udělat: { text, kratce, smazat, proved } nebo null (bez akordů a není
 // odkud je vzít).
@@ -2297,46 +2276,6 @@ function akceSloky(sloky, tato) {
   }
   return { text: 'Smazat akordy sloky', kratce: 'Smazat', smazat: true, proved: () => { smazAkordy(view, tato); view.focus(); } };
 }
-
-function ukazNabidkuSloky(sloka) {
-  if (!rezimAkordu || !nabidkaUSlok || !sloka) { skryjNabidkuSloky(); return; }
-  const sloky = slokyDokumentu(view.state.doc, role);
-  const tato = sloky.find((s) => s.od === sloka.od);
-  const akce = tato && akceSloky(sloky, tato);
-  if (!akce) { skryjNabidkuSloky(); return; }
-  const klic = `${tato.od}:${tato.akordu}`;
-  if (slokaNabidky === klic && !nabidkaSloky.hidden) return;
-  slokaNabidky = klic;
-  nabidkaSloky.textContent = '';
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = akce.text;
-  if (akce.smazat) b.className = 'smazat';
-  // Nabídka se schová před akcí: akce ji po změně dokumentu ukáže znovu (Smazat).
-  b.addEventListener('click', () => { skryjNabidkuSloky(); akce.proved(); });
-  b.addEventListener('mousedown', (e) => e.preventDefault());
-  nabidkaSloky.appendChild(b);
-  // Nad pravým horním rohem prvního řádku sloky.
-  const dom = view.nodeDOM(tato.od);
-  const r = dom.getBoundingClientRect();
-  const o = obal.getBoundingClientRect();
-  nabidkaSloky.hidden = false;
-  nabidkaSloky.style.left = Math.max(0, r.right - o.left - nabidkaSloky.offsetWidth) + 'px';
-  nabidkaSloky.style.top = Math.max(0, r.top - o.top - nabidkaSloky.offsetHeight - 2) + 'px';
-}
-
-// Cesta myši k tlačítku vede často přes jinou sloku (u otočeného rámečku vždycky - tlačítko
-// je nad rohem obalu sloky). Změna proto počká chvilku; najetí na tlačítko ji zruší.
-obal.addEventListener('pointermove', (e) => {
-  if (!rezimAkordu || !nabidkaUSlok || e.buttons) return;
-  if (nabidkaSloky.contains(e.target)) { clearTimeout(odlozenaNabidka); return; }
-  const res = view.posAtCoords({ left: e.clientX, top: e.clientY });
-  const sloka = res ? slokaNaPozici(res.pos) : null;
-  if (sloka && slokaNabidky && slokaNabidky.startsWith(sloka.od + ':')) { clearTimeout(odlozenaNabidka); return; }
-  clearTimeout(odlozenaNabidka);
-  if (nabidkaSloky.hidden) ukazNabidkuSloky(sloka);
-  else odlozenaNabidka = setTimeout(() => ukazNabidkuSloky(sloka), 600);
-});
 
 // Panel Akordy: všechny sloky strany s akcí. Překreslí se po změně dokumentu.
 let docSlok = null;
@@ -2382,13 +2321,6 @@ function obnovSlokyVPanelu(vynutit = false) {
     }
   });
 }
-el('nabidka-u-slok').checked = nabidkaUSlok;
-el('nabidka-u-slok').addEventListener('change', (e) => {
-  nabidkaUSlok = e.target.checked;
-  try { localStorage.setItem(KLIC_NABIDKY, nabidkaUSlok ? 'ano' : 'ne'); } catch (_) { /* jen pohodlí */ }
-  if (!nabidkaUSlok) skryjNabidkuSloky();
-  else if (view.state.selection.empty) ukazNabidkuSloky(slokaNaPozici(view.state.selection.from));
-});
 
 // Rozepsaný akord (pole nad akordem) se před přepnutím nástroje zapíše - tlačítka
 // nástrojů fokus neberou, takže by pole zůstalo otevřené.
@@ -2622,15 +2554,6 @@ function aktualizujListu() {
   el('obrazek-smazat').disabled = !!obrazek?.attrs.zamceno;
 
   obnovSlokyVPanelu();
-  // Nabídka akordů u sloky s kurzorem (bez myši nad stranou).
-  if (rezimAkordu && nabidkaSloky.hidden && state.selection.empty) ukazNabidkuSloky(slokaNaPozici(state.selection.from));
-  else if (rezimAkordu && !nabidkaSloky.hidden && slokaNabidky) {
-    // Po změně dokumentu (doplnění, smazání) se nabídka přepočítá.
-    const [od] = slokaNabidky.split(':').map(Number);
-    const s2 = slokaNaPozici(od + 1);
-    slokaNabidky = null;
-    ukazNabidkuSloky(s2);
-  }
 
   // Značka sloky: jen když se píše text (kurzor ve sloce nebo refrénu) - u vybrané
   // náplasti, obrázku nebo bez výběru karta nemá co dělat.

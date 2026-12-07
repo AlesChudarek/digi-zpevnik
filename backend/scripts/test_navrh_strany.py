@@ -287,37 +287,29 @@ def test_prohlizece(p, base, jmeno):
        J("[...document.querySelectorAll('.spojnice line.vse')].filter(l => l.style.display !== 'none').length")
        == J("document.querySelectorAll('.akord-kotva').length"))
     pocet = J("document.querySelectorAll('.akord-kotva').length")
-    J("T.kurzor(T.vOdstavci('Kamarád', 3))")
+    # Panel Akordy: s nástrojem se přepne na záložku Akordy, seznam všech slok s akcí.
     page.wait_for_timeout(100)
-    ok('u sloky s akordy je nabídka Smazat', J("document.querySelector('.nabidka-sloky').textContent") == 'Smazat akordy sloky')
-    page.click('.nabidka-sloky button')
-    page.wait_for_timeout(100)
+    tlacitko_slok = "#sloky-akordu li:has(.sloka-popis:text-matches('^2\\\\. Kamarád')) button"
+    radky = J("[...document.querySelectorAll('#sloky-akordu li')].map(li => ({ t: li.querySelector('.sloka-popis').textContent, b: li.querySelector('button')?.textContent || '' }))")
+    ok('nástroj přepne panel na Akordy, v něm všechny sloky s akcí',
+       not J("document.querySelector('[data-panel=akordy]').hidden") and len(radky) >= 3
+       and any(r['t'].startswith('2. Kamarád') and r['b'] == 'Smazat' for r in radky), radky)
+    ok('plovoucí tlačítko u sloky už není', J("!document.querySelector('.nabidka-sloky, #nabidka-u-slok')"))
+    page.click(tlacitko_slok)
+    page.wait_for_timeout(150)
     po_smazani = J("document.querySelectorAll('.akord-kotva').length")
     ok('Smazat odebere akordy sloky', po_smazani < pocet, (pocet, po_smazani))
-    ok('u sloky bez akordů je nabídka Doplnit', 'Doplnit akordy jako 1. sloka' in J("document.querySelector('.nabidka-sloky').textContent"))
-    page.click('.nabidka-sloky button')
-    page.wait_for_timeout(100)
+    ok('u sloky bez akordů je Doplnit jako 1.', page.text_content(tlacitko_slok) == 'Doplnit jako 1.', page.text_content(tlacitko_slok))
+    page.click(tlacitko_slok)
+    page.wait_for_timeout(150)
     ok('Doplnit vrátí akordy podle 1. sloky', J("document.querySelectorAll('.akord-kotva').length") == pocet)
     radek = J("""(() => { let s = ''; navrhStrany.view.state.doc.descendants((n) => { if (n.type.name === 'odstavec' && n.textContent.startsWith('Kamarád'))
       n.forEach(c => { s += c.type.name === 'akord' ? '[' + c.attrs.n + ']' : (c.text || ''); }); }); return s; })()""")
     ok('akordy sedí po slabikách', radek.startswith('[G]Kamarád') and '[Emi]ček' in radek, radek)
     page.keyboard.press(f'{MOD}+z')
     ok('Zpět vrátí doplnění jedním krokem', J("document.querySelectorAll('.akord-kotva').length") == po_smazani)
-    # Panel Akordy: s nástrojem se přepne na záložku Akordy, seznam všech slok s akcí.
-    page.wait_for_timeout(100)
-    radky = J("[...document.querySelectorAll('#sloky-akordu li')].map(li => ({ t: li.querySelector('.sloka-popis').textContent, b: li.querySelector('button')?.textContent || '' }))")
-    ok('nástroj přepne panel na Akordy, v něm všechny sloky s akcí',
-       not J("document.querySelector('[data-panel=akordy]').hidden") and len(radky) >= 3
-       and any(r['b'] == 'Smazat' for r in radky) and any(r['b'].startswith('Doplnit jako') for r in radky), radky)
-    page.click('#sloky-akordu li:has(button:text-matches("^Doplnit")) button')
-    page.wait_for_timeout(100)
-    ok('Doplnit z panelu doplní sloku', J("document.querySelectorAll('.akord-kotva').length") == pocet)
     page.keyboard.press(f'{MOD}+z')
-    page.click('#nabidka-u-slok')
-    J("T.kurzor(T.vOdstavci('Kamarád', 3))")
-    page.wait_for_timeout(100)
-    ok('vypnutá tlačítka u slok se nad slokou neukážou', J("document.querySelector('.nabidka-sloky').hidden"))
-    page.click('#nabidka-u-slok')
+    ok('Zpět vrátí i smazání', J("document.querySelectorAll('.akord-kotva').length") == pocet)
     ok('název nástroje Vložit akordy se vejde do tlačítka',
        J("(() => { const b = document.querySelector('[data-prikaz=akordy]'), t = b.querySelector('span'); return t.textContent === 'Vložit akordy' && t.scrollWidth <= t.clientWidth + 1 && b.scrollWidth <= b.clientWidth + 1 && b.offsetHeight === document.querySelector('[data-prikaz=obrazek]').offsetHeight; })()"),
        J("(() => { const b = document.querySelector('[data-prikaz=akordy]'); return [b.offsetWidth, b.offsetHeight, document.querySelector('[data-prikaz=obrazek]').offsetHeight]; })()"))
