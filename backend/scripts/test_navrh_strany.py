@@ -1403,7 +1403,38 @@ def test_vice_prvku(page):
     page.keyboard.press(f'{MOD}+z')
     ok('Zpět duplikátu kopie odebere', J(A) == pred, J(A))
     tahni(a, b[0] - a[0], b[1] - a[1])
+    # Rámeček skupiny: kolem obou náplastí (20..85 × 140..155 mm), kolečko otočí kolem středu.
+    sk = J("(() => { const r = document.querySelector('.ps-skupina').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
+    ok('kolem výběru je rámeček skupiny s rohy a kolečkem',
+       abs(sk[2] - 65 * k) < 2 and abs(sk[3] - 15 * k) < 2 and J("document.querySelectorAll('.ps-skupina [data-uchyt]').length") == 5, (sk, 65 * k))
+    G = (sk[0] + sk[2] / 2, sk[1] + sk[3] / 2)
+    tahni(stred('.ps-skupina .ps-uchyt-otoc'), 0, 0)      # klik na kolečko nic nezmění
+    ok('klik na kolečko skupinu neotočí', J(A) == pred, J(A))
+    bod_k = stred('.ps-skupina .ps-uchyt-otoc')
+    page.mouse.move(*bod_k); page.mouse.down(); page.mouse.move(G[0] + 30, G[1] + 3, steps=6); page.mouse.move(G[0] + 80, G[1], steps=3); page.mouse.up()
+    page.wait_for_timeout(80)
+    o = J("navrhStrany.view.state.doc.toJSON().content.filter((n) => n.type === 'tvar').map((n) => n.attrs)")
+    import math
+    stredy = [(t['x'] + t['w'] / 2, t['y'] + t['h'] / 2) for t in o]
+    ok('kolečko otočí obě náplasti o -90° kolem společného středu (52,5; 147,5)',
+       all(t['otoceni'] == -90 for t in o) and abs(stredy[0][0] - 52.5) < 0.2 and abs(stredy[0][1] - 167.5) < 0.2
+       and abs(stredy[1][1] - 127.5) < 0.2 and abs(math.dist(*stredy) - 40) < 0.2, o)
+    page.keyboard.press(f'{MOD}+z')
+    ok('Zpět otočení vrátí jedním krokem, výběr zůstane', J(A) == pred and vyber() == 'vice' and vybranych() == 2, J(A))
+    nw, se = stred('.ps-skupina .ps-uchyt-nw'), stred('.ps-skupina .ps-uchyt-se')
+    page.mouse.move(*se); page.mouse.down(); page.mouse.move(se[0] + 20, se[1] + 10, steps=4)
+    page.mouse.move(nw[0] + 2 * (se[0] - nw[0]), nw[1] + 2 * (se[1] - nw[1]), steps=4); page.mouse.up()
+    page.wait_for_timeout(80)
+    o = J("navrhStrany.view.state.doc.toJSON().content.filter((n) => n.type === 'tvar').map((n) => [n.attrs.x, n.attrs.y, n.attrs.w, n.attrs.h])")
+    ok('roh zvětší obě 2× od protějšího rohu', all(abs(x - y) < 0.3 for x, y in zip(o[0] + o[1], [20, 140, 50, 30, 100, 140, 50, 30])), o)
+    page.keyboard.press(f'{MOD}+z')
+    ok('Zpět zvětšení vrátí', J(A) == pred, J(A))
+    page.mouse.move(*se); page.mouse.down(); page.mouse.move(nw[0] + 1, nw[1] + 1, steps=6); page.mouse.up()
+    o = J("navrhStrany.view.state.doc.toJSON().content.filter((n) => n.type === 'tvar').map((n) => n.attrs.w)")
+    ok('zmenšení se zastaví na nejmenší velikosti, nic nezmizí', all(w > 0 for w in o) and len(o) == 2, o)
+    page.keyboard.press(f'{MOD}+z')
     page.click('#vice-zamek')
+    ok('zamčené: rámeček skupiny zmizí', J("document.querySelector('.ps-skupina').hidden"))
     ok('Zamknout zamkne oba', all(x[3] for x in J(A)[1:]) and J("document.getElementById('vice-zamek').getAttribute('aria-pressed')") == 'true', J(A))
     tahni(stred('.ps-tvar polygon', 0), 10 * k, 0)
     ok('zamčené se tažením nehnou', [x[1] for x in J(A)] == [x[1] for x in pred], J(A))

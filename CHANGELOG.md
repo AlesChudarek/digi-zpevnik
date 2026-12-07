@@ -12,6 +12,14 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.4.0 · 7. 12. 2026
+
+Otáčení a změna velikosti více prvků naráz.
+
+- Kolem vybraných prvků je společný rámeček: rohy je zvětší nebo zmenší ve stejném
+  poměru, kolečko pod ním je otočí kolem společného středu (se Shiftem po 15°).
+- Písmo zůstává podle stylů - text se do většího rámečku jen jinak zalomí.
+
 ## 3.3.0 · 7. 12. 2026
 
 Výběr více prvků v editoru stran.

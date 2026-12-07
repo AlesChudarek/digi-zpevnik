@@ -728,7 +728,7 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
   },
 });
 ovladac.pripoj(view);
-vice = new VyberVice({ view, stranka, meritko: () => meritko, rozmer: plocha, presah: () => format().sirka,
+vice = new VyberVice({ view, stranka, meritko: () => meritko, rozmer: plocha, presah: () => format().sirka, vrstvaUchytu,
   priZmene: () => {}, priTahu: () => ovladac.prekresliSpojnici() });
 
 
@@ -2688,7 +2688,7 @@ function obnovKontext(state) {
     napisPopis(popis, 'Text', casti.join(' · '));
   } else if (druh === 'vice') {
     const zamcenych = vice.prvky().filter((x) => x.node.attrs.zamceno).length;
-    napisPopis(popis, `Vybráno: ${prvku(pocetVice)}`, `tažením posunout všechny, šipkami po 0,5 mm (se Shiftem po 5 mm)${zamcenych ? ' · zamčené zůstanou na místě' : ''} · Shift+klik přidá nebo odebere · Delete smaže · Esc zruší výběr`);
+    napisPopis(popis, `Vybráno: ${prvku(pocetVice)}`, `tažením posunout všechny, šipkami po 0,5 mm (se Shiftem po 5 mm), za rohy zvětšit (písmo zůstane), kolečkem otočit${zamcenych ? ' · zamčené zůstanou na místě' : ''} · Shift+klik přidá nebo odebere · Delete smaže · Esc zruší výběr`);
   } else if (druh === 'cislo') napisPopis(popis, 'Číslo strany', 'tažením posunout, přichytí se ke středu a k okrajům · platí pro všechny strany · Esc zruší výběr');
   else napisPopis(popis, 'Nic nevybráno', `strana ${nastaveni.format || 'A5'} · klik do textu ho upraví, klik na obrázek, náplast nebo číslo strany je vybere`);
 
