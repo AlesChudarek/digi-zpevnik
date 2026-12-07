@@ -490,7 +490,7 @@
 .rezim-naplasti .ps-tvar polygon { stroke: #1a73e8; stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 @media (hover: hover) { .ps-tvar:hover polygon { stroke: rgba(26, 115, 232, 0.6); stroke-width: 1px; vector-effect: non-scaling-stroke; } }
 /* Výběr jen při skutečném výběru (bez fokusu - „nic“ - vypadá jako ostatní náplasti). */
-.navrh:not([data-vyber="nic"]):not([data-vyber="cislo"]) .ps-tvar.vybrany polygon, .ps-tvar.tazeny polygon { stroke: #1a73e8; stroke-width: 1.5px; stroke-dasharray: none; vector-effect: non-scaling-stroke; }
+.navrh:not([data-vyber="nic"]):not([data-vyber="cislo"]):not([data-vyber="vice"]) .ps-tvar.vybrany polygon, .ps-tvar.tazeny polygon { stroke: #1a73e8; stroke-width: 1.5px; stroke-dasharray: none; vector-effect: non-scaling-stroke; }
 /* Nástroj Náplast: kreslí se křížkem, rozkreslený tvar je náhled nad stranou. */
 /* Všude křížek (i nad obrázkem a textem - s nástrojem se nehýbou, klik kreslí), jen
    nad náplastí šipky přesunu. */
@@ -520,6 +520,20 @@
 .navrh[data-vyber="cislo"] .vybrany > .ps-prvek-lista, .navrh[data-vyber="cislo"] .aktivni > .ps-prvek-lista { opacity: 0; }
 .navrh[data-vyber="nic"] .ps-zamek, .navrh[data-vyber="cislo"] .ps-zamek { display: none !important; }
 .navrh[data-vyber="nic"] .akord-kotva.vybrany .akord, .navrh[data-vyber="cislo"] .akord-kotva.vybrany .akord { outline: none; }
+/* Výběr více prvků (vyber-vice.js): obrys vybraných, výběr ProseMirroru se neukazuje
+   (editor je bez fokusu), úchyty žádné - velikost a otočení jsou jen pro jeden prvek. */
+.navrh[data-vyber="vice"] .ps-ramecek.aktivni:not(.ve-vyberu),
+.navrh[data-vyber="vice"] .ps-obrazek.vybrany:not(.ve-vyberu) { outline: none; }
+.navrh[data-vyber="vice"] .ps-prvek-lista { opacity: 0; }
+.navrh[data-vyber="vice"] .ps-uchyty { display: none !important; }
+.navrh[data-vyber="vice"] .ps-zamek { display: none !important; }
+.navrh[data-vyber="vice"] .zamceny.ve-vyberu > .ps-zamek { display: flex !important; }
+.navrh[data-vyber="vice"] .akord-kotva.vybrany .akord { outline: none; }
+.ps-ramecek.ve-vyberu, .ps-obrazek.ve-vyberu { outline: calc(1.5px / var(--meritko)) solid #1a73e8; cursor: move; }
+.ps-tvar.ve-vyberu polygon { stroke: #1a73e8; stroke-width: 1.5px; stroke-dasharray: none; vector-effect: non-scaling-stroke; }
+.ps-ramecek.ve-vyberu .ps-ramecek-obsah { cursor: move; }
+.vyber-obdelnik { position: fixed; z-index: 50; pointer-events: none; border: 1px solid #1a73e8; background: rgba(26, 115, 232, 0.08); }
+
 /* Nástroj Náplast kreslí i přes text a obrázky - ty na myš nereagují (žádný obrys ani
    lišta), ať je jasné, že klik kreslí. Reagují jen náplasti. */
 .rezim-naplasti .ps-ramecek, .rezim-naplasti .ps-obrazek { outline: none !important; }

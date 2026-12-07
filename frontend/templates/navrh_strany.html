@@ -215,6 +215,12 @@
         <input type="number" id="prvek-otoceni" min="-180" max="180" step="1" aria-label="Otočení ve stupních">°</label>
       <button type="button" class="ikona" id="prvek-zamek" aria-pressed="false" data-napoveda="Zamknout polohu: prvek se nedá posunout, zvětšit, otočit ani smazat (text v rámečku jde psát dál)" aria-label="Zamknout"><svg><use href="#i-zamek"/></svg></button>
     </div>
+    {# Víc vybraných prvků (Shift+klik, výběr obdélníkem): vyber-vice.js. #}
+    <div class="skupina" data-pro="vice">
+      <button type="button" class="ikona" id="vice-duplikovat" data-napoveda="Duplikovat vybrané (Ctrl+D)" aria-label="Duplikovat"><svg><use href="#i-duplikovat"/></svg></button>
+      <button type="button" class="ikona" id="vice-zamek" aria-pressed="false" data-napoveda="Zamknout polohu všech vybraných prvků" aria-label="Zamknout"><svg><use href="#i-zamek"/></svg></button>
+      <button type="button" class="s-popisem nebezpecne" id="vice-smazat" data-napoveda="Smazat vybrané prvky (Delete); zamčené zůstanou">Smazat</button>
+    </div>
     {# Nic nevybráno: vlastnosti strany (jako klik na prázdnou stranu v grafických editorech). #}
     <div class="skupina" data-pro="strana">
       <button type="button" class="s-popisem" data-prikaz="sablony" data-napoveda="Použít šablonu: obsah strany nahradí její rozvržení (Zpět ho vrátí)">Šablona…</button>
@@ -364,6 +370,8 @@
             <dt>Přesun, velikost</dt><dd>za lištu nad prvkem, za roh</dd>
             <dt>Smazat vybraný prvek</dt><dd><kbd>Delete</kbd></dd>
             <dt>Duplikovat</dt><dd><kbd>Ctrl</kbd>+<kbd>D</kbd></dd>
+            <dt>Víc prvků najednou</dt><dd><kbd>Shift</kbd>+klik přidá nebo odebere, tažení z prázdného místa vybere obdélníkem</dd>
+            <dt>Posun vybraných</dt><dd>tažením kteréhokoli z nich, šipky po 0,5 mm (s <kbd>Shift</kbd> po 5 mm)</dd>
             <dt>O vrstvu výš / níž</dt><dd><kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></dd>
             <dt>Do popředí / do pozadí</dt><dd><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></dd>
             <dt>Prvek pod jiným</dt><dd><kbd>Alt</kbd>+klik (opakovaně dál dolů, i podklad); takhle vybraný prvek jde táhnout</dd>

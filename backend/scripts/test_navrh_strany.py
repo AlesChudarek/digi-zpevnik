@@ -1329,6 +1329,88 @@ def test_otoceni_a_zamek(page, jmeno):
     ok('Zpět vrátí ukázku, jak byla', J("navrhStrany.view.state.doc.toJSON()") == puvodni)
 
 
+def test_vice_prvku(page):
+    """Výběr více prvků: Shift+klik přidá a odebere, tažení posune všechny (jeden krok
+    Zpět), šipky, výběr obdélníkem z prázdného místa, smazání, duplikát a zámek naráz."""
+    print('\n── výběr více prvků ──')
+    J = page.evaluate
+    puvodni = J("navrhStrany.view.state.doc.toJSON()")
+    # Strana: rámeček nahoře, dvě náplasti pod ním (pod rámečkem je prázdný papír).
+    J("""(o) => { const v = navrhStrany.view, S = navrhStrany.schema;
+      const ram = o.content.find((n) => n.type === 'ramecek');
+      ram.attrs = { ...ram.attrs, x: 10, y: 10, w: 100, h: 70, otoceni: 0, zamceno: false, z: 1 };
+      const tvar = (x, z) => ({ type: 'tvar', attrs: { x, y: 140, w: 25, h: 15, barva: '#cccccc', z } });
+      const obsah = S.nodeFromJSON({ type: 'doc', content: [ram, tvar(20, 2), tvar(60, 3)] }).content;
+      v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, obsah)); }""", puvodni)
+    page.wait_for_timeout(100)
+    A = "navrhStrany.view.state.doc.toJSON().content.map((n) => [n.type, n.attrs.x, n.attrs.y, !!n.attrs.zamceno])"
+    vyber = lambda: J("document.getElementById('navrh').dataset.vyber")
+    vybranych = lambda: J("document.querySelectorAll('.ve-vyberu').length")
+    def stred(sel, i=0):
+        return J(f"(() => {{ const r = document.querySelectorAll('{sel}')[{i}].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()")
+    def tahni(bod, dx, dy, shift=False):
+        if shift: page.keyboard.down('Shift')
+        page.mouse.move(*bod); page.mouse.down(); page.mouse.move(bod[0] + dx, bod[1] + dy, steps=6); page.mouse.up()
+        if shift: page.keyboard.up('Shift')
+        page.wait_for_timeout(80)
+    page.mouse.click(*stred('.ps-tvar polygon', 0))
+    ok('klik vybere jednu náplast', vyber() == 'naplast')
+    page.keyboard.down('Shift'); page.mouse.click(*stred('.ps-tvar polygon', 1)); page.keyboard.up('Shift')
+    ok('Shift+klik přidá druhou náplast: vybrané 2', vyber() == 'vice' and vybranych() == 2, (vyber(), vybranych()))
+    ok('štítek a lišta výběru více', J("document.getElementById('kontext-stitek').textContent.trim()") == 'Vybráno: 2 prvky'
+       and not J("document.querySelector('.skupina[data-pro=vice]').hidden") and J("document.querySelector('.skupina[data-pro=prvek]').hidden"))
+    page.keyboard.down('Shift'); page.mouse.click(*stred('.ps-ramecek .ps-p')); page.keyboard.up('Shift')
+    ok('Shift+klik do textu přidá rámeček', vybranych() == 3 and not J("navrhStrany.view.hasFocus()"), vybranych())
+    pred = J(A)
+    k = J("navrhStrany.meritko()") * 96 / 25.4
+    tahni(stred('.ps-tvar polygon', 0), 10 * k, 5 * k)
+    po = J(A)
+    ok('tažení posune všechny tři o 10 × 5 mm', all(abs(b[1] - a[1] - 10) < 0.01 and abs(b[2] - a[2] - 5) < 0.01 for a, b in zip(pred, po)), (pred, po))
+    ok('a výběr zůstane', vyber() == 'vice' and vybranych() == 3)
+    page.keyboard.press(f'{MOD}+z')
+    ok('Zpět vrátí přesun všech jedním krokem', J(A) == pred, J(A))
+    page.keyboard.press('ArrowRight'); page.keyboard.press('Shift+ArrowDown')
+    ok('šipky posunou všechny (0,5 mm, se Shiftem 5 mm)', all(abs(b[1] - a[1] - 0.5) < 0.01 and abs(b[2] - a[2] - 5) < 0.01 for a, b in zip(pred, J(A))), J(A))
+    page.keyboard.press(f'{MOD}+z'); page.keyboard.press(f'{MOD}+z')
+    page.keyboard.down('Shift'); page.mouse.click(*stred('.ps-ramecek .ps-p')); page.keyboard.up('Shift')
+    ok('Shift+klik na vybraný prvek ho odebere', vybranych() == 2 and not J("document.querySelector('.ps-ramecek').classList.contains('ve-vyberu')"))
+    page.mouse.click(*stred('.ps-tvar polygon', 1))
+    ok('klik na prvek výběru bez tahu vybere jen ten prvek', vyber() == 'naplast' and vybranych() == 0, (vyber(), vybranych()))
+    page.keyboard.press('Escape')
+    # Obdélník z prázdného papíru pod rámečkem přes obě náplasti (rámeček ne).
+    st = J("(() => { const r = document.getElementById('stranka').getBoundingClientRect(); return [r.left, r.top]; })()")
+    bod = lambda x, y: (st[0] + x * k, st[1] + y * k)
+    ok('výchozí bod obdélníku je prázdný papír', J(f"document.elementFromPoint({bod(5, 120)[0]}, {bod(5, 120)[1]}).closest('.ps-ramecek, .ps-tvar') === null"))
+    a, b = bod(5, 120), bod(100, 170)
+    tahni(a, b[0] - a[0], b[1] - a[1])
+    ok('tažení z prázdného místa vybere obdélníkem obě náplasti', vyber() == 'vice' and vybranych() == 2 and not J("document.querySelector('.vyber-obdelnik')"), (vyber(), vybranych()))
+    c = bod(5, 5)
+    tahni(c, bod(50, 50)[0] - c[0], bod(50, 50)[1] - c[1], shift=True)
+    ok('se Shiftem obdélník přidá k výběru (rámeček)', vybranych() == 3, vybranych())
+    page.keyboard.press(f'{MOD}+d')
+    ok('Ctrl+D duplikuje všechny a vybere kopie', len(J(A)) == 6 and vybranych() == 3
+       and all(x[0] == y[0] and abs(y[1] - x[1] - 5) < 0.01 for x, y in zip(J(A)[:3], J(A)[3:])), J(A))
+    page.keyboard.press('Delete')
+    ok('Delete smaže vybrané (kopie)', len(J(A)) == 3 and vyber() == 'nic', (J(A), vyber()))
+    page.keyboard.press(f'{MOD}+z')
+    ok('Zpět smazání vrátí', len(J(A)) == 6)
+    page.keyboard.press(f'{MOD}+z')
+    ok('Zpět duplikátu kopie odebere', J(A) == pred, J(A))
+    tahni(a, b[0] - a[0], b[1] - a[1])
+    page.click('#vice-zamek')
+    ok('Zamknout zamkne oba', all(x[3] for x in J(A)[1:]) and J("document.getElementById('vice-zamek').getAttribute('aria-pressed')") == 'true', J(A))
+    tahni(stred('.ps-tvar polygon', 0), 10 * k, 0)
+    ok('zamčené se tažením nehnou', [x[1] for x in J(A)] == [x[1] for x in pred], J(A))
+    page.keyboard.press('Delete')
+    ok('zamčené Delete nesmaže', len(J(A)) == 3)
+    page.click('#vice-zamek')
+    ok('druhý klik oba odemkne', not any(x[3] for x in J(A)), J(A))
+    J('window.Napoveda && Napoveda.skryj()')     # Esc by nejdřív zavřel nápovědu tlačítka
+    page.keyboard.press('Escape')
+    ok('Esc výběr zruší', vyber() == 'nic' and vybranych() == 0)
+    J("(o) => { const v = navrhStrany.view; v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, navrhStrany.schema.nodeFromJSON(o).content)); }", puvodni)
+
+
 def test_pristup(p, base):
     print("\n── přístup ──")
     br = p.chromium.launch()
@@ -1365,6 +1447,7 @@ def test_pristup(p, base):
     test_vrstvy_ukazky(page)
     test_uchyty_naplasti(page)
     test_otoceni_a_zamek(page, 'chromium')
+    test_vice_prvku(page)
     page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
     page.wait_for_selector('#sablony-telo .sablona')
     ok('ukázka: okno Šablony jen se 3 šablonami pro všechny, bez ukládání vlastních',

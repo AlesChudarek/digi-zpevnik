@@ -14,6 +14,7 @@ import {
 import { schema, ROLE, VERZE_SCHEMATU, znamaVerze, dokumentZeZdroje, poradiVrstev, nastavVrstvy, zNahore, prazdnyDokument, prazdnaStrana, odstavceZTextu, textZUzlu, VESTAVENE_SABLONY } from './schema.js';
 import { AkordView, OvladacAkordu, pluginAkordu, akordyPoMazani } from './akord-uzel.js';
 import { PrvekView, nactiObrazek, vlozObrazek } from './ramecky.js';
+import { VyberVice } from './vyber-vice.js';
 import { pluginSlok, klicSlok, znackySlok } from './sloky.js';
 import { pluginPrazdnych, klicPrazdnych, NAPOVEDY_PRAZDNYCH } from './prazdne.js';
 import { slokyDokumentu, vzorProSloku, doplnAkordy, smazAkordy } from './navrhy-akordu.js';
@@ -89,9 +90,10 @@ const UKAZKA = document.documentElement.classList.contains('navrh-ukazka');
 const KLIC_REZIMU = 'navrh-rezim-stran';
 let naplast = null;          // nástroj Náplast (naplast.js), vznikne po editoru
 let vybranoAltem = null;     // pozice prvku vybraného Alt+klikem (tažení pod jiným prvkem)
+let vice = null;             // výběr více prvků (vyber-vice.js), vznikne po editoru
 let nastrojTextu = null;     // nástroj Text (naplast.js)
-// Výběr mimo ProseMirror: 'nic' (nic nevybráno - po otevření, klik na prázdné místo, Esc)
-// nebo 'cislo' (vybrané číslo strany). ProseMirror nějaký výběr mít musí (jinak by po
+// Výběr mimo ProseMirror: 'nic' (nic nevybráno - po otevření, klik na prázdné místo, Esc),
+// 'cislo' (vybrané číslo strany) nebo 'vice' (víc prvků najednou, vyber-vice.js). ProseMirror nějaký výběr mít musí (jinak by po
 // otevření byla vybraná první náplast) - editor je pak bez fokusu a výběr se neukazuje.
 let zvlastniVyber = 'nic';
 // Dvojstrana k úpravě: { druha: { st, cislo, lp, navrh, nastaveni, koncept, otisk } }.
@@ -701,6 +703,11 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
   dispatchTransaction(tr) {
     const blik = akordyPoMazani(tr);
     view.updateState(view.state.apply(tr));
+    if (vice) {
+      vice.mapuj(tr);
+      // Smazáním nebo Zpět zbyl ve výběru jen jeden prvek (nebo žádný).
+      if (zvlastniVyber === 'vice' && !vice.aktivni) { zrusVyber(); return; }
+    }
     if (vybranoAltem != null) {
       // Prvek vybraný Alt+klikem drží přednost, dokud je vybraný (i po přesunu).
       const pos = tr.mapping.map(vybranoAltem);
@@ -721,6 +728,8 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
   },
 });
 ovladac.pripoj(view);
+vice = new VyberVice({ view, stranka, meritko: () => meritko, rozmer: plocha, presah: () => format().sirka,
+  priZmene: () => {}, priTahu: () => ovladac.prekresliSpojnici() });
 
 
 const cisloStrany = new CisloStrany(stranka, el('navrh-plocha'), {
@@ -2594,7 +2603,7 @@ const cisloMm = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 const POPISY_VYBERU = {
   text: ['i-ramecek', 'Text'], ramecek: ['i-ramecek', 'Rámeček'], akord: ['i-akord', 'Akord'],
   obrazek: ['i-obrazek', 'Obrázek'], podklad: ['i-obrazek', 'Podklad strany'], naplast: ['i-naplast', 'Náplast'],
-  nic: ['i-jedna-strana', 'Strana'], cislo: ['i-cislo', 'Číslo strany'], 'nova-naplast': ['i-naplast', 'Nová náplast'], 'novy-ramecek': ['i-ramecek', 'Nový rámeček'],
+  nic: ['i-jedna-strana', 'Strana'], cislo: ['i-cislo', 'Číslo strany'], vice: ['i-vrstvy', 'Více prvků'], 'nova-naplast': ['i-naplast', 'Nová náplast'], 'novy-ramecek': ['i-ramecek', 'Nový rámeček'],
 };
 
 // Text s tučným začátkem (název výběru) - bez innerHTML, název akordu píše uživatel.
@@ -2617,6 +2626,7 @@ function obnovKontext(state) {
   if (druh === 'text' && nastroj !== 'naplast' && nastroj !== 'text') ukaz.add('text');
   if (nastroj === 'akord' || druh === 'akord') ukaz.add('akordy');
   if (druh === 'nic' && !nastroj) ukaz.add('strana');
+  if (druh === 'vice') ukaz.add('vice');
   const p = zvlastniVyber ? null : prvekVyberu(state);
   // S nástrojem Akord jen akordy a text (pořadí, otočení a zámek by lištu zalomily).
   if (p && !p.node.attrs.podklad && !p.node.attrs.presah && druh !== 'akord' && nastroj !== 'text' && nastroj !== 'akord'
@@ -2641,7 +2651,16 @@ function obnovKontext(state) {
   const stitek = el('kontext-stitek');
   stitek.querySelector('use').setAttribute('href', '#' + ikona);
   const sel = state.selection;
-  stitek.querySelector('span').textContent = druh === 'akord' && klic === 'akord' && sel.node.attrs.n ? `Akord ${sel.node.attrs.n}` : nazev;
+  const pocetVice = druh === 'vice' ? vice.pozice.length : 0;
+  const prvku = (n) => `${n} ${n < 5 ? 'prvky' : 'prvků'}`;
+  stitek.querySelector('span').textContent = druh === 'akord' && klic === 'akord' && sel.node.attrs.n ? `Akord ${sel.node.attrs.n}`
+    : druh === 'vice' ? `Vybráno: ${prvku(pocetVice)}` : nazev;
+  if (druh === 'vice') {
+    const z = vice.vsechnyZamcene();
+    el('vice-zamek').setAttribute('aria-pressed', String(z));
+    el('vice-zamek').setAttribute('aria-label', z ? 'Odemknout' : 'Zamknout');
+    el('vice-zamek').dataset.napoveda = z ? 'Zamčené: klik všechny odemkne' : 'Zamknout polohu všech vybraných prvků';
+  }
   el('kontext-napoveda').textContent = klic === 'novy-ramecek' ? 'Klik na stranu vloží rámeček, tažením jde nakreslit libovolně velký.'
     : klic === 'nic' ? 'Klik do textu ho upraví, na prvek ho vybere.' : '';
 
@@ -2667,6 +2686,9 @@ function obnovKontext(state) {
     if (p && p.node.type === N.ramecek) casti.push(`rámeček ${rozmer(p.node.attrs)}`);
     if (!sel.empty) casti.push(`označeno znaků: ${state.doc.textBetween(sel.from, sel.to, '').length}`);
     napisPopis(popis, 'Text', casti.join(' · '));
+  } else if (druh === 'vice') {
+    const zamcenych = vice.prvky().filter((x) => x.node.attrs.zamceno).length;
+    napisPopis(popis, `Vybráno: ${prvku(pocetVice)}`, `tažením posunout všechny, šipkami po 0,5 mm (se Shiftem po 5 mm)${zamcenych ? ' · zamčené zůstanou na místě' : ''} · Shift+klik přidá nebo odebere · Delete smaže · Esc zruší výběr`);
   } else if (druh === 'cislo') napisPopis(popis, 'Číslo strany', 'tažením posunout, přichytí se ke středu a k okrajům · platí pro všechny strany · Esc zruší výběr');
   else napisPopis(popis, 'Nic nevybráno', `strana ${nastaveni.format || 'A5'} · klik do textu ho upraví, klik na obrázek, náplast nebo číslo strany je vybere`);
 
@@ -2694,6 +2716,7 @@ function vyberMimoPrvky(state) {
 // ať klávesy (Delete) nesahají na prvek, který tam ProseMirror drží.
 function zrusVyber() {
   zvlastniVyber = 'nic';
+  vice?.zrus();
   cisloStrany.nastavVybrane(false);
   view.dom.blur();
   aktualizujListu();
@@ -2706,11 +2729,94 @@ function sjednotCislo() {
 // jine: ve dvojstraně vybrané číslo protější strany ({ el, strana }).
 function vyberCislo(jine = null) {
   if (zapnutyNastroj()) PRIKAZY.vybrat();
+  vice?.zrus();
   zvlastniVyber = 'cislo';
   cisloStrany.nastavVybrane(true, jine);
   nactiPanel();
   view.dom.blur();
   aktualizujListu();
+}
+
+// Výběr podle pozic prvků: víc prvků -> výběr více (editor bez fokusu), jeden -> běžný
+// výběr (obrázek a náplast vybrané, v rámečku kurzor na konci textu), žádný -> nic.
+function vyberPrvky(pozice) {
+  if (pozice.length > 1) {
+    if (zapnutyNastroj()) PRIKAZY.vybrat();
+    cisloStrany.nastavVybrane(false);
+    zvlastniVyber = 'vice';
+    vice.nastav(pozice);
+    view.dom.blur();
+    aktualizujListu();
+    return;
+  }
+  vice.zrus();
+  if (!pozice.length) { zrusVyber(); return; }
+  const { state } = view;
+  const node = state.doc.nodeAt(pozice[0]);
+  view.dispatch(state.tr.setSelection(node.type === N.ramecek
+    ? TextSelection.near(state.doc.resolve(pozice[0] + node.nodeSize - 2), -1)
+    : NodeSelection.create(state.doc, pozice[0])));
+  view.focus();
+}
+
+// Prvky, které jsou teď vybrané (pro Shift+klik a Shift+obdélník).
+function vybranePozice() {
+  if (zvlastniVyber === 'vice') return [...vice.pozice];
+  const p = zvlastniVyber ? null : prvekVyberu(view.state);
+  return p && VyberVice.smi(p.node) ? [p.pos] : [];
+}
+
+// Klik na prvek při výběru více nebo se Shiftem. Vrací true, když klik obsloužil.
+// - Shift+klik přidá prvek k výběru, nebo ho odebere. Do rámečku, ve kterém je kurzor,
+//   Shift+klik označuje text (jak je zvykem v textu).
+// - Klik na prvek výběru: tažení posune celý výběr, klik bez tahu vybere jen ten prvek.
+function klikVeVyberu(e) {
+  const pod = prvkyPodBodem(e.clientX, e.clientY).filter((h) => VyberVice.smi(h.node));
+  if (!pod.length) return false;
+  if (!e.shiftKey) {
+    const h = pod.find((x) => vice.obsahuje(x.pos));
+    if (!h) return false;
+    e.stopImmediatePropagation();
+    vice.zacniTah(e, () => { vice.zrus(); klikNaPrvek(h, e); view.focus(); });
+    return true;
+  }
+  const h = pod[0];
+  const zaklad = vybranePozice();
+  if (!zaklad.length || (zaklad.length === 1 && zaklad[0] === h.pos)) return false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  vyberPrvky(zaklad.includes(h.pos) ? zaklad.filter((x) => x !== h.pos) : [...zaklad, h.pos]);
+  return true;
+}
+
+// Výběr obdélníkem: tažení z prázdného místa. Se Shiftem přidá k dosavadnímu výběru.
+function zacniObdelnik(e, zaklad) {
+  const x0 = e.clientX, y0 = e.clientY;
+  let ram = null, r = null;
+  const pohyb = (ev) => {
+    if (!ram && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+    if (!ram) { ram = document.createElement('div'); ram.className = 'vyber-obdelnik'; document.body.appendChild(ram); }
+    r = { left: Math.min(x0, ev.clientX), top: Math.min(y0, ev.clientY), right: Math.max(x0, ev.clientX), bottom: Math.max(y0, ev.clientY) };
+    Object.assign(ram.style, { left: r.left + 'px', top: r.top + 'px', width: r.right - r.left + 'px', height: r.bottom - r.top + 'px' });
+  };
+  const konec = (zrusit) => {
+    window.removeEventListener('pointermove', pohyb);
+    window.removeEventListener('pointerup', pustit);
+    window.removeEventListener('keydown', esc, true);
+    if (!ram) return;
+    ram.remove();
+    if (!zrusit) vyberPrvky([...new Set([...zaklad, ...vice.vObdelniku(r)])]);
+  };
+  const pustit = () => konec(false);
+  const esc = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); konec(true); } };
+  window.addEventListener('pointermove', pohyb);
+  window.addEventListener('pointerup', pustit);
+  window.addEventListener('keydown', esc, true);
+}
+
+function smazVybrane() {
+  const zamcene = vice.smaz();
+  if (zamcene) kratkaZprava('Zamčené zůstaly', `${zamcene} ${zamcene === 1 ? 'prvek je zamčený' : zamcene < 5 ? 'prvky jsou zamčené' : 'prvků je zamčených'} - smazat jde po odemčení`);
 }
 
 // Stav uložení v hlavičce (obnovuje se se zálohou rozdělané strany).
@@ -2744,6 +2850,7 @@ function zmenPrvek(p, zmena) {
 }
 
 function duplikuj() {
+  if (zvlastniVyber === 'vice') { vice.duplikuj(); aktualizujListu(); return true; }
   const { state } = view;
   const p = prvekVyberu(state);
   if (!p || p.node.attrs.podklad || p.node.attrs.presah) return false;
@@ -2832,6 +2939,11 @@ function napojPanelAkordu() {
     zmenPrvek(p, { otoceni: Math.round(uhel * 10) / 10 });
   });
   el('prvek-otoceni').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.target.blur(); view.focus(); } });
+  // Výběr více prvků: lišta bere fokus jen naoko (mousedown), editor zůstane bez fokusu.
+  for (const id of ['vice-duplikovat', 'vice-zamek', 'vice-smazat']) el(id).addEventListener('mousedown', (e) => e.preventDefault());
+  el('vice-duplikovat').addEventListener('click', () => duplikuj());
+  el('vice-zamek').addEventListener('click', () => { vice.prepniZamek(); aktualizujListu(); });
+  el('vice-smazat').addEventListener('click', () => smazVybrane());
   el('prvek-zamek').addEventListener('click', () => {
     const p = prvekVyberu(view.state);
     if (p) zmenPrvek(p, { zamceno: !p.node.attrs.zamceno });
@@ -2966,6 +3078,9 @@ stranka.addEventListener('pointerdown', (e) => {
   // prvku) - náplasti leží pod textem a jinak by na úchyty nešlo dosáhnout.
   // (Úchyty leží ve vlastní vrstvě nad stranou - klik na ně obslouží jejich PrvekView.)
   if (t.closest('.ps-uchyty, .ps-zamek')) return;
+  // Výběr více prvků: Shift+klik přidá / odebere, tažení prvku výběru posune všechny.
+  if (!zapnutyNastroj() && !e.altKey && (e.shiftKey || zvlastniVyber === 'vice')
+      && !t.closest('.akord-kotva, .ps-cislo-strany') && klikVeVyberu(e)) return;
   // Vlastní ovládání (lišta, akord, číslo strany) a místa mimo prvky si klik nechají.
   if (t.closest('.ps-prvek-lista, .akord-kotva, .ps-cislo-strany')) return;
   if (!t.closest('.ps-ramecek, .ps-obrazek, .ps-tvar') && !t.closest('.stranka-obsah')) return;
@@ -3111,6 +3226,7 @@ view.dom.addEventListener('focus', () => {
   // Fokus po smazání posledního rámečku (tlačítko × ho vrací) výběr neobnoví.
   if (vyberMimoPrvky(view.state)) { view.dom.blur(); return; }
   zvlastniVyber = null;
+  vice.zrus();
   cisloStrany.nastavVybrane(false);
   aktualizujListu();
 });
@@ -3120,7 +3236,10 @@ el('navrh-plocha').addEventListener('pointerdown', (e) => {
   const t = e.target;
   if (t !== view.dom && !['stranka', 'navrh-plocha', 'dvojstrana', 'stranka-obal'].includes(t.id) && !t.classList.contains('ps-mimo')) return;
   e.preventDefault();
-  zrusVyber();
+  // Tažením odtud se vybírá obdélníkem (se Shiftem k dosavadnímu výběru).
+  const zaklad = e.shiftKey ? vybranePozice() : [];
+  if (!e.shiftKey) zrusVyber();
+  zacniObdelnik(e, zaklad);
 });
 // Bez fokusu v editoru (nic nevybráno, vybrané číslo): Esc, Zpět/Znovu a Uložit fungují dál.
 window.addEventListener('keydown', (e) => {
@@ -3130,8 +3249,16 @@ window.addEventListener('keydown', (e) => {
   if (document.querySelector('.oznameni-zaclona, #app-confirm-overlay[aria-hidden="false"]')) return;
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
+  const sipky = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (e.key === 'Escape' && zvlastniVyber === 'cislo') { e.target.blur?.(); zrusVyber(); nactiPanel(); }
-  else if (mod && k === 'z' && !e.shiftKey) undo(view.state, view.dispatch);
+  else if (zvlastniVyber === 'vice' && e.key === 'Escape') zrusVyber();
+  else if (zvlastniVyber === 'vice' && (e.key === 'Delete' || e.key === 'Backspace')) smazVybrane();
+  else if (zvlastniVyber === 'vice' && mod && k === 'd') duplikuj();
+  else if (zvlastniVyber === 'vice' && sipky[e.key] && !mod) {
+    // Po 0,5 mm, se Shiftem po 5 mm. Každé stisknutí je vlastní krok Zpět.
+    const d = e.shiftKey ? 5 : 0.5;
+    vice.posun(sipky[e.key][0] * d, sipky[e.key][1] * d);
+  } else if (mod && k === 'z' && !e.shiftKey) undo(view.state, view.dispatch);
   else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) redo(view.state, view.dispatch);
   else if (mod && k === 's') { if (KONTEXT && !UKAZKA) ulozit(); }
   else return;
@@ -3164,7 +3291,7 @@ napojSablony();
 if (KONTEXT && !KONTEXT.strana && !UKAZKA) ulozitStranu(false);
 
 window.navrhStrany = {
-  view, schema, TextSelection, NodeSelection, nastaveni: () => nastaveni, knihovna: () => knihovna, meritko: () => meritko, prepniRezimAkordu,
+  view, schema, TextSelection, NodeSelection, vice: () => vice, nastaveni: () => nastaveni, knihovna: () => knihovna, meritko: () => meritko, prepniRezimAkordu,
   cislo: () => cisloStrany,
   zdroj: (lp) => zdrojStrany(lp),
   dvojstrana: () => (spoj ? { lp: KONTEXT.lp, druha: { cislo: spoj.druha.cislo, lp: spoj.druha.lp, id: spoj.druha.st.id } } : null),

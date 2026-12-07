@@ -12,6 +12,16 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.3.0 · 7. 12. 2026
+
+Výběr více prvků v editoru stran.
+
+- Shift+klik přidá prvek k výběru (nebo ho odebere), tažením z prázdného místa jde
+  vybrat obdélníkem.
+- Vybrané prvky jde naráz přesunout - tažením i šipkami - smazat, duplikovat
+  a zamknout. Zpět vrátí celou akci jedním krokem.
+- Akordy slok se doplňují a mažou jen v panelu Akordy (bez tlačítka nad slokou).
+
 ## 3.2.0 · 7. 12. 2026
 
 Snazší práce s akordy v editoru stran.
