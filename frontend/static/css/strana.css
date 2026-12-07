@@ -306,6 +306,13 @@
 .navrh-panel label.zaskrt.dlouhy { display: flex; align-items: flex-start; margin-top: 8px; line-height: 1.35; }
 .navrh-panel .poznamka { font-size: 12.5px; color: var(--panel-muted, #666); line-height: 1.4; margin: 6px 0 0; }
 .navrh-panel .tlacitka { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.sloky-akordu { list-style: none; margin: 4px 0 0; padding: 0; }
+.sloky-akordu li { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--panel-border, #e6e6e6); font-size: 13px; }
+.sloky-akordu li:first-child { border-top: 0; }
+.sloky-akordu .sloka-popis { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.sloky-akordu .sloka-pocet { color: var(--panel-muted, #666); font-size: 12px; white-space: nowrap; }
+.navrh-panel .sloky-akordu button { padding: 3px 8px; font-size: 12.5px; white-space: nowrap; }
+.navrh-panel .sloky-akordu button.smazat { color: #b00020; }
 .navrh-panel button {
   display: inline-flex; align-items: center; gap: 4px;
   background: var(--panel-btn-bg, #f0f0f0); color: var(--panel-btn-text, #333);

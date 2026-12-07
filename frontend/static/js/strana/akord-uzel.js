@@ -5,9 +5,10 @@
 // --akord-x/--akord-y na straně), vlastní posun dx/dy je v em písma textu.
 //
 // Tažení mění jen styl a teprve při puštění pošle jednu transakci - celý přesun jde
-// vrátit jedním „Zpět“. Puštěný akord se přichytí ke znaku, nad kterým leží (kotva se
-// přesune), a zbytkový posun si nechá, takže zůstane přesně tam, kam ho autor dal.
-// S klávesou Alt se kotva nemění, akord se jen posune.
+// vrátit jedním „Zpět“. Puštěný akord se přichytí k nejbližšímu znaku rámečku (mezery
+// se přeskočí; při tažení svítí) a zbytkový posun si nechá, takže zůstane přesně tam,
+// kam ho autor dal. S klávesou Alt se kotva nemění, akord se jen posune - tak jde mít
+// akord kdekoli vůči libovolné kotvě.
 
 import {
   Plugin, PluginKey, NodeSelection, TextSelection, Decoration, DecorationSet, closeHistory,
@@ -362,6 +363,7 @@ export class OvladacAkordu {
       // a k výšce ostatních akordů měří vodorovné řádky - tam se vynechá.
       otoceni: parseFloat(inst.dom.closest('.ps-ramecek')?.dataset.otoceni) || 0,
     };
+    this.pripravZnaky(this.tah);
     // Pohyb se poslouchá na window: tažený prvek může ProseMirror mezitím překreslit
     // a pointer capture by se ztratil.
     this._pohyb = (ev) => this.pohyb(ev);
@@ -389,7 +391,7 @@ export class OvladacAkordu {
     t.dy = e.shiftKey ? t.dy0 : zaokrouhli(t.dy0 + my / t.pismo);
     t.inst.posun.style.setProperty('--dx', t.dx);
     t.inst.posun.style.setProperty('--dy', t.dy);
-    t.kandidat = t.alt || t.otoceni ? null : this.najdiKandidata(t);
+    t.kandidat = t.alt ? null : this.najdiKandidata(t);
     t.uroven = e.shiftKey || t.otoceni ? null : this.prichytVysku(t);
     const kandZnak = t.kandidat != null ? kotevniZnak(this.view.state.doc, t.kandidat) : null;
     const stary = klicAkordu.getState(this.view.state).kandidat;
@@ -430,31 +432,74 @@ export class OvladacAkordu {
     return { y: nejblizsi, x1: o.left, x2: o.right };
   }
 
-  // Znak, ke kterému by se akord po puštění přichytil: nejbližší hranice znaku pod
-  // levým dolním rohem akordu (o kus níž, v řádku textu pod ním).
+  // Souřadnice v osách rámečku (otočeného kolem středu): bod obrazovky se otočí zpět.
+  // V neotočeném rámečku je to jen posun - vzdálenosti vycházejí stejně jako na obrazovce.
+  mistni(t, x, y) {
+    const u = -t.otoceni * Math.PI / 180;
+    const dx = x - t.stred[0], dy = y - t.stred[1];
+    return [dx * Math.cos(u) - dy * Math.sin(u), dx * Math.sin(u) + dy * Math.cos(u)];
+  }
+
+  // Na začátku tahu: všechny znaky rámečku kromě mezer, s místem jejich levého okraje
+  // (tam sedí kotva) v osách rámečku. Během tahu se text nehýbe (akord se jen posouvá
+  // stylem), takže stačí změřit jednou.
+  pripravZnaky(t) {
+    const view = this.view, doc = view.state.doc;
+    const ram = t.inst.dom.closest('.ps-ramecek');
+    const rr = (ram || view.dom).getBoundingClientRect();
+    t.stred = [rr.left + rr.width / 2, rr.top + rr.height / 2];
+    const $p = doc.resolve(t.pos);
+    let od = 0, po = doc.content.size;
+    for (let d = $p.depth; d > 0; d--) {
+      if ($p.node(d).type.name === 'ramecek') { od = $p.start(d); po = $p.end(d); break; }
+    }
+    t.vlastni = zaAkordy(doc, t.pos);
+    t.znaky = [];
+    doc.nodesBetween(od, po, (n, pos) => {
+      if (!n.isText) return true;
+      for (let i = 0; i < n.text.length; i++) {
+        const c = n.text.charCodeAt(i);
+        if (c >= 0xdc00 && c <= 0xdfff) continue;          // druhá půlka emoji
+        if (/\s/.test(n.text[i])) continue;
+        try {
+          const k = view.coordsAtPos(pos + i, 1);
+          // Kotva = horní konec kurzoru před znakem (v otočeném rámečku je kurzor šikmý,
+          // jeho obal má horní konec v rohu podle směru otočení - střed kurzoru je
+          // spolehlivý, horní konec se dopočítá v osách rámečku).
+          const [x, y] = this.mistni(t, (k.left + k.right) / 2, (k.top + k.bottom) / 2);
+          const vyska = Math.hypot(k.right - k.left, k.bottom - k.top);
+          // Pravý okraj znaku = kurzor za ním (na konci řádku může skočit jinam - pak odhad).
+          const kz = view.coordsAtPos(pos + i + 1, -1);
+          const [x2, y2] = this.mistni(t, (kz.left + kz.right) / 2, (kz.top + kz.bottom) / 2);
+          t.znaky.push({ pos: pos + i, x, x2: Math.abs(y2 - y) < vyska / 2 && x2 > x ? x2 : x + vyska / 3, y: y - vyska / 2, vyska });
+        } catch (_) { /* mimo zobrazení */ }
+      }
+      return false;
+    });
+  }
+
+  // Znak, ke kterému se akord po puštění přichytí: nejbližší znak (bez mezer) pod levým
+  // dolním rohem akordu, kdekoli v rámečku. Vlastní znak = beze změny.
   najdiKandidata(t) {
-    const r = t.inst.akord.getBoundingClientRect();
-    const y = r.bottom + t.pismo * this.meritko() * 0.6;
-    const res = this.view.posAtCoords({ left: r.left + 1, top: y });
-    if (!res) return null;
-    const doc = this.view.state.doc;
-    if (!doc.resolve(res.pos).parent.isTextblock) return null;
-    let pos = predAkordy(doc, res.pos);
-    // Vlastní pozice akordu i hranice hned za ním znamenají „beze změny“.
-    if (pos === t.pos || pos === t.pos + 1) return null;
-    // Přesunout jen na znak, který se při tažení zvýrazní, a jen když je akord opravdu
-    // u něj. posAtCoords vrací nejbližší pozici i daleko od textu (konec řádku, kde
-    // žádný znak k zvýraznění není) - akord puštěný stranou pak přeskočil jinam, než
-    // ukazovalo zvýraznění.
-    const znak = kotevniZnak(doc, pos);
-    if (!znak) return null;
-    let a, b;
-    try { a = this.view.coordsAtPos(znak[0], 1); b = this.view.coordsAtPos(znak[1], -1); } catch (_) { return null; }
-    const tol = t.pismo * this.meritko() * 0.5;
-    const vpravo = b.top === a.top && b.left > a.left ? b.left : a.left + t.pismo * this.meritko() * 0.6;
-    const x = r.left + 1;
-    if (y < a.top - tol || y > a.bottom + tol || x < a.left - tol || x > vpravo + tol) return null;
-    return pos;
+    if (!t.znaky || !t.znaky.length) return null;
+    const m = this.meritko();
+    const a = t.inst.akord;
+    const r = a.getBoundingClientRect();
+    const [cx, cy] = this.mistni(t, r.left + r.width / 2, r.top + r.height / 2);
+    // Rozměr akordu v osách rámečku (obal na obrazovce je u otočeného větší).
+    const w = a.offsetWidth * m, h = a.offsetHeight * m;
+    const em = t.pismo * m;
+    // Levý dolní roh akordu (kousek dovnitř): znak, nad kterým leží, vyhrává.
+    const bx = cx - w / 2 + 0.05 * em, by = cy + h / 2 + 0.15 * em;
+    let nej = null, vzd = Infinity;
+    for (const z of t.znaky) {
+      const vod = bx < z.x ? z.x - bx : bx > z.x2 ? bx - z.x2 : 0;
+      const d = Math.hypot(vod, (z.y - by) * 1.5);  // svisle přísněji: radši stejný řádek
+      if (d < vzd) { vzd = d; nej = z; }
+    }
+    if (!nej || nej.pos === t.vlastni) return null;
+    t.cilZnak = nej;
+    return predAkordy(this.view.state.doc, nej.pos);
   }
 
   konecTahu() {
@@ -477,13 +522,13 @@ export class OvladacAkordu {
     if (t.kandidat != null) {
       // Přesun kotvy: akord zůstane vizuálně tam, kam ho autor pustil, takže se
       // zbytkový posun přepočte proti novému znaku.
-      const stare = t.inst.dom.getBoundingClientRect();
-      let nova = null;
-      try { nova = view.coordsAtPos(t.kandidat, 1); } catch (_) { /* nic */ }
-      if (nova) {
-        const m = this.meritko();
-        attrs.dx = zaokrouhli(t.dx + (stare.left - nova.left) / m / t.pismo);
-        attrs.dy = zaokrouhli(t.dy + (stare.top - nova.top) / m / t.pismo);
+      // V osách rámečku, ať to sedí i v otočeném.
+      const stara = t.znaky.find((z) => z.pos === t.vlastni);
+      const nova = t.cilZnak;
+      if (stara && nova) {
+        const em = this.meritko() * t.pismo;
+        attrs.dx = zaokrouhli(t.dx + (stara.x - nova.x) / em);
+        attrs.dy = zaokrouhli(t.dy + (stara.y - nova.y) / em);
       }
       tr = tr.delete(t.pos, t.pos + 1);
       const cil = tr.mapping.map(t.kandidat);

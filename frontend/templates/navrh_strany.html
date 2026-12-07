@@ -116,7 +116,7 @@
   <nav class="navrh-nastroje" role="toolbar" aria-orientation="vertical" aria-label="Nástroje">
     <button type="button" class="nastroj" data-prikaz="vybrat" data-napoveda="Výběr: klik do textu ho upraví, klik na prvek ho vybere, klik na prázdné místo výběr zruší (Esc)"><svg><use href="#i-kurzor"/></svg><span>Výběr</span></button>
     <button type="button" class="nastroj" data-prikaz="ramecek" data-napoveda="Nový textový rámeček: klik nebo tažení kdekoli na straně, i přes jiný text. Upravit text jde klikem do něj s nástrojem Výběr."><svg><use href="#i-ramecek"/></svg><span>Nový text</span></button>
-    <button type="button" class="nastroj" data-prikaz="akordy" data-napoveda="Akordy: klik na znak vloží akord"><svg><use href="#i-akord"/></svg><span>Akord</span></button>
+    <button type="button" class="nastroj" data-prikaz="akordy" data-napoveda="Vložit akordy: klik na písmeno vloží akord (na písmenu s akordem ho otevře). Hotový akord jde upravit a přetáhnout i bez nástroje. Esc konec."><svg><use href="#i-akord"/></svg><span>Vložit akordy</span></button>
     <button type="button" class="nastroj" data-prikaz="obrazek" data-napoveda="Vložit obrázek (jde i přetáhnout na stranu nebo vložit ze schránky)"><svg><use href="#i-obrazek"/></svg><span>Obrázek</span></button>
     <button type="button" class="nastroj" data-prikaz="naplast" data-napoveda="Náplast: obdélník, elipsa, trojúhelník nebo volný tvar s barvou - ozdoba, nebo zakryje část obrázku (třeba vypálené číslo strany)"><svg><use href="#i-naplast"/></svg><span>Náplast</span></button>
     <button type="button" class="nastroj" data-prikaz="cislo" data-napoveda="Číslo strany: zapne číslování a vybere číslo (táhnout, upravit vzhled). Platí pro celý zpěvník."><svg><use href="#i-cislo"/></svg><span>Číslo</span></button>
@@ -352,10 +352,10 @@
         <section>
           <h3>Akordy</h3>
           <dl>
-            <dt>Vložit akord</dt><dd>nástroj Akord a klik na znak, nebo <kbd>[</kbd> u kurzoru</dd>
+            <dt>Vložit akord</dt><dd>nástroj Vložit akordy a klik na znak, nebo <kbd>[</kbd> u kurzoru</dd>
             <dt>Potvrdit / další</dt><dd><kbd>Enter</kbd> / <kbd>Tab</kbd></dd>
-            <dt>Posun akordu</dt><dd>tažení; přichytí se ke znaku a k výšce sousedů. <kbd>Alt</kbd> drží znak, <kbd>Shift</kbd> jen vodorovně</dd>
-            <dt>Akordy do další sloky</dt><dd>s nástrojem Akord najet na sloku bez akordů, „Doplnit akordy“ (vezmou se z předchozí sloky po slabikách)</dd>
+            <dt>Posun akordu</dt><dd>tažení; přichytí se k nejbližšímu písmenu (svítí) a k výšce sousedů. <kbd>Alt</kbd> drží původní písmeno, <kbd>Shift</kbd> jen vodorovně</dd>
+            <dt>Akordy do další sloky</dt><dd>panel Akordy, „Akordy slok“: Doplnit (vezmou se z předchozí sloky po slabikách)</dd>
           </dl>
         </section>
         <section>
@@ -501,6 +501,14 @@
       </label>
       <label class="zaskrt dlouhy"><input type="checkbox" data-nastaveni="automatickaMezera">
         Akordy přes sebe odsunou text (ručně posunuté nikdy)</label>
+    </section>
+    {# Akordy po slokách: doplnit podle předchozí sloky / smazat. Vyplňuje navrh.js. #}
+    <section class="karta" id="karta-sloky">
+      <h2>Akordy slok</h2>
+      <ul class="sloky-akordu" id="sloky-akordu"></ul>
+      <p class="poznamka" id="sloky-akordu-prazdno" hidden>Na straně není sloka ani refrén.</p>
+      <label class="zaskrt dlouhy"><input type="checkbox" id="nabidka-u-slok">
+        Tlačítko i u sloky na straně (s nástrojem Vložit akordy)</label>
     </section>
     <section class="karta">
       <h2>Transpozice</h2>

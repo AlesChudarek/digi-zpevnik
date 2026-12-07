@@ -303,6 +303,24 @@ def test_prohlizece(p, base, jmeno):
     ok('akordy sedí po slabikách', radek.startswith('[G]Kamarád') and '[Emi]ček' in radek, radek)
     page.keyboard.press(f'{MOD}+z')
     ok('Zpět vrátí doplnění jedním krokem', J("document.querySelectorAll('.akord-kotva').length") == po_smazani)
+    # Panel Akordy: s nástrojem se přepne na záložku Akordy, seznam všech slok s akcí.
+    page.wait_for_timeout(100)
+    radky = J("[...document.querySelectorAll('#sloky-akordu li')].map(li => ({ t: li.querySelector('.sloka-popis').textContent, b: li.querySelector('button')?.textContent || '' }))")
+    ok('nástroj přepne panel na Akordy, v něm všechny sloky s akcí',
+       not J("document.querySelector('[data-panel=akordy]').hidden") and len(radky) >= 3
+       and any(r['b'] == 'Smazat' for r in radky) and any(r['b'].startswith('Doplnit jako') for r in radky), radky)
+    page.click('#sloky-akordu li:has(button:text-matches("^Doplnit")) button')
+    page.wait_for_timeout(100)
+    ok('Doplnit z panelu doplní sloku', J("document.querySelectorAll('.akord-kotva').length") == pocet)
+    page.keyboard.press(f'{MOD}+z')
+    page.click('#nabidka-u-slok')
+    J("T.kurzor(T.vOdstavci('Kamarád', 3))")
+    page.wait_for_timeout(100)
+    ok('vypnutá tlačítka u slok se nad slokou neukážou', J("document.querySelector('.nabidka-sloky').hidden"))
+    page.click('#nabidka-u-slok')
+    ok('název nástroje Vložit akordy se vejde do tlačítka',
+       J("(() => { const b = document.querySelector('[data-prikaz=akordy]'), t = b.querySelector('span'); return t.textContent === 'Vložit akordy' && t.scrollWidth <= t.clientWidth + 1 && b.scrollWidth <= b.clientWidth + 1 && b.offsetHeight === document.querySelector('[data-prikaz=obrazek]').offsetHeight; })()"),
+       J("(() => { const b = document.querySelector('[data-prikaz=akordy]'); return [b.offsetWidth, b.offsetHeight, document.querySelector('[data-prikaz=obrazek]').offsetHeight]; })()"))
     J('navrhStrany.prepniRezimAkordu(false)')
 
     zacni_testovacim_textem(page)
@@ -457,17 +475,27 @@ def test_prohlizece(p, base, jmeno):
     page.keyboard.press(f'{MOD}+z')
     a = J('T.akordy()')
     ok('Zpět vrátí tažení jedním krokem', a[0]['n'] == pred['n'] and a[0]['znak'] == 'u', a)
-    # Puštěný daleko od textu (za koncem řádku): kotva zůstane, kde ji ukazovalo
-    # zvýraznění. Dřív posAtCoords našel nejbližší pozici a akord přeskočil jinam.
-    r = J('T.akord(0)')
-    page.mouse.move(r['x'] + 3, r['y'] + 3)
-    page.mouse.down()
-    page.mouse.move(r['x'] + 303, r['y'] + 3, steps=6)
-    zvyr = J("[...document.querySelectorAll('.kotva-znak')].map(e => e.textContent).join('')")
-    page.mouse.up()
-    page.wait_for_timeout(100)
-    a = J('T.akordy()')
-    ok('daleko od textu drží akord původní znak (jak ukazuje zvýraznění)', zvyr == 'u' and a[0]['znak'] == 'u', (zvyr, a[0]))
+    # Puštěný daleko od textu (za koncem řádku): přichytí se k nejbližšímu znaku, a to
+    # k tomu, který při tažení svítil. Dřív svítil původní znak a akord skočil jinam.
+    def tahni_akord(dx, alt=False):
+        r = J('T.akord(0)')
+        page.mouse.move(r['x'] + 3, r['y'] + 3)
+        page.mouse.down()
+        if alt:
+            page.keyboard.down('Alt')
+        page.mouse.move(r['x'] + 3 + dx, r['y'] + 3, steps=6)
+        zvyr = J("[...document.querySelectorAll('.kotva-znak')].map(e => e.textContent).join('')")
+        page.mouse.up()
+        if alt:
+            page.keyboard.up('Alt')
+        page.wait_for_timeout(100)
+        return zvyr, J('T.akordy()')[0]
+    zvyr, a0 = tahni_akord(300)
+    ok('daleko za koncem řádku se přichytí k nejbližšímu znaku - k tomu, co svítil',
+       zvyr == a0['znak'] and zvyr not in ('u', '', ' '), (zvyr, a0))
+    page.keyboard.press(f'{MOD}+z')
+    zvyr, a0 = tahni_akord(300, alt=True)
+    ok('s Altem zůstane kotva, akord se jen posune', a0['znak'] == 'u' and a0['dx'] > 5, (zvyr, a0))
     page.keyboard.press(f'{MOD}+z')
 
     # Smazání kotevního znaku: akord přejde na další znak a blikne.
