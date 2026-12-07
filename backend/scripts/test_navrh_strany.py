@@ -1376,7 +1376,8 @@ def test_vice_prvku(page):
     ok('Shift+klik na vybraný prvek ho odebere', vybranych() == 2 and not J("document.querySelector('.ps-ramecek').classList.contains('ve-vyberu')"))
     page.mouse.click(*stred('.ps-tvar polygon', 1))
     ok('klik na prvek výběru bez tahu vybere jen ten prvek', vyber() == 'naplast' and vybranych() == 0, (vyber(), vybranych()))
-    page.keyboard.press('Escape')
+    # Kurzor v rámečku mimo obdélník: jeho lišta se po výběru obdélníkem nesmí ukázat.
+    page.mouse.click(*stred('.ps-ramecek .ps-p'))
     # Obdélník z prázdného papíru pod rámečkem přes obě náplasti (rámeček ne).
     st = J("(() => { const r = document.getElementById('stranka').getBoundingClientRect(); return [r.left, r.top]; })()")
     bod = lambda x, y: (st[0] + x * k, st[1] + y * k)
@@ -1384,6 +1385,11 @@ def test_vice_prvku(page):
     a, b = bod(5, 120), bod(100, 170)
     tahni(a, b[0] - a[0], b[1] - a[1])
     ok('tažení z prázdného místa vybere obdélníkem obě náplasti', vyber() == 'vice' and vybranych() == 2 and not J("document.querySelector('.vyber-obdelnik')"), (vyber(), vybranych()))
+    page.wait_for_timeout(250)
+    listy = J("[...document.querySelectorAll('.ps-prvek-lista')].map((l) => getComputedStyle(l).opacity)")
+    ok('po výběru obdélníkem nesvítí lišta žádného prvku (ani rámečku s kurzorem)', all(float(x) == 0 for x in listy), listy)
+    page.mouse.move(*stred('.ps-ramecek .ps-p')); page.wait_for_timeout(250)
+    ok('ani lišta prvku pod myší', float(J("getComputedStyle(document.querySelector('.ps-ramecek .ps-prvek-lista')).opacity")) == 0)
     c = bod(5, 5)
     tahni(c, bod(50, 50)[0] - c[0], bod(50, 50)[1] - c[1], shift=True)
     ok('se Shiftem obdélník přidá k výběru (rámeček)', vybranych() == 3, vybranych())

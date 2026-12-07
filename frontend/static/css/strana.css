@@ -524,7 +524,7 @@
    (editor je bez fokusu), úchyty žádné - velikost a otočení jsou jen pro jeden prvek. */
 .navrh[data-vyber="vice"] .ps-ramecek.aktivni:not(.ve-vyberu),
 .navrh[data-vyber="vice"] .ps-obrazek.vybrany:not(.ve-vyberu) { outline: none; }
-.navrh[data-vyber="vice"] .ps-prvek-lista { opacity: 0; }
+.navrh[data-vyber="vice"] .ps-prvek-lista { opacity: 0 !important; }
 .navrh[data-vyber="vice"] .ps-uchyty { display: none !important; }
 .navrh[data-vyber="vice"] .ps-zamek { display: none !important; }
 .navrh[data-vyber="vice"] .zamceny.ve-vyberu > .ps-zamek { display: flex !important; }
