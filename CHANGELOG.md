@@ -12,6 +12,19 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.2.0 · 7. 12. 2026
+
+Snazší práce s akordy v editoru stran.
+
+- Přetažený akord se přichytí k nejbližšímu písmenu - vždy k tomu, které při tažení
+  svítí. Funguje i v natočeném textu. S klávesou Alt zůstane akord u původního
+  písmene a jen se posune.
+- Doplnění a smazání akordů po slokách je přehledně v panelu Akordy, pro všechny
+  sloky strany naráz.
+- Nástroj pro akordy se jmenuje „Vložit akordy“ - hotové akordy jde upravit
+  a přesouvat i bez něj.
+- Opraveno: spojnice akordů se při otáčení textu hýbou s ním.
+
 ## 3.1.0 · 7. 12. 2026
 
 Šablony stran v editoru.
