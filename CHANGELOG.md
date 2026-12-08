@@ -12,6 +12,16 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.6.0 · 8. 12. 2026
+
+Píseň na straně přímo z editoru stran.
+
+- Panel Píseň v editoru stran: píseň na straně jde přidat, přejmenovat nebo odebrat -
+  je pak v obsahu zpěvníku a v hledání. Nová píseň převezme název a autora z textu
+  strany.
+- Uložení strany bez písně se zeptá, jestli ji nepřidat.
+- Texty na celém webu jsou neosobní - bez tykání i vykání.
+
 ## 3.5.0 · 8. 12. 2026
 
 Zamčené prvky nepřekážejí.

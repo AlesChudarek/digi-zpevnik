@@ -77,8 +77,11 @@ def strany_db():
         return [(st.poradi, st.navrzena_id, st.image_id) for st in A.db.session.get(A.Songbook, ZPEVNIK).strany]
 
 
-def prihlas(prohlizec, base, email):
+def prihlas(prohlizec, base, email, bez_pisne=True):
     page = prohlizec.new_page(viewport={"width": 1400, "height": 1000})
+    # Dotaz „Na straně není píseň“ jen v testu písní (bez_pisne=False).
+    if bez_pisne:
+        page.add_init_script("sessionStorage.setItem('navrh-bez-pisne', '[\"*\"]')")
     chyby = []
     page.on("pageerror", lambda e: chyby.append(str(e)))
     page.goto(base + "/login")
@@ -705,6 +708,52 @@ def main():
             editor_stran(page)
             ok("přes Moje zpěvníky vede odkaz zpět do editoru zpěvníku", "my-songbooks" in (page.get_attribute("#zpet-do-zpevniku", "href") or ""),
                page.get_attribute("#zpet-do-zpevniku", "href"))
+            ok("bez chyb JavaScriptu", not chyby, chyby[:3])
+            page.close()
+
+            print("\n── Píseň na straně ──")
+            page, chyby = prihlas(br, base, EMAIL3, bez_pisne=False)
+            with A.app.app_context():
+                posledni = A.db.session.get(A.Songbook, ZPEVNIK).strany[-1].id
+            page.goto(base + f"/editor-strany/nova?zpevnik={ZPEVNIK}&za={posledni}")
+            editor_stran(page)
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            nova_id = int(page.url.rsplit('/', 1)[1])
+            page.evaluate("navrhStrany.nahradTextem('Hlídač', 'Lidová', 'Ráno přijde\\nhej hop')")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]')
+            ok("Uložit strany bez písně se zeptá, jestli ji nepřidat",
+               "není píseň" in page.inner_text("#app-confirm-message") and page.inner_text("#app-confirm-save") == "Přidat píseň",
+               page.inner_text("#app-confirm-message"))
+            page.click("#app-confirm-save")
+            page.wait_for_timeout(200)
+            ok("Přidat píseň otevře panel Píseň s názvem a autorem z textu strany",
+               page.is_visible('[data-panel="pisen"]') and page.input_value('#pisne-strany input[data-pisen="nazev"]') == "Hlídač"
+               and page.input_value('#pisne-strany input[data-pisen="autor"]') == "Lidová",
+               (page.is_visible('[data-panel="pisen"]'), page.input_value('#pisne-strany input[data-pisen="nazev"]')))
+            ok("a stav ukazuje neuložené změny", page.inner_text("#stav-ulozeni") == "Neuložené změny")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            with A.app.app_context():
+                pisne = [(v.song.title, v.song.author.name) for v in A.db.session.get(A.Strana, nova_id).pisne]
+            ok("Uložit zapíše píseň ke straně (obsah, hledání)", pisne == [("Hlídač", "Lidová")], pisne)
+            # Druhá strana: Uložit bez písně - podruhé už se neptá.
+            page.goto(base + f"/editor-strany/nova?zpevnik={ZPEVNIK}&za={nova_id}")
+            editor_stran(page)
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            druha_id = int(page.url.rsplit('/', 1)[1])
+            page.evaluate("navrhStrany.nahradTextem('Obsah', 'zpěvníku', 'Hlídač 7')")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]')
+            page.click("#app-confirm-ok")
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            page.evaluate("navrhStrany.nahradTextem('Obsah', 'zpěvníku', 'Hlídač 7, Ráno 8')")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            ok("Uložit bez písně: strana se uloží a podruhé se editor už neptá",
+               page.get_attribute("#app-confirm-overlay", "aria-hidden") != "false")
+            with A.app.app_context():
+                ok("a strana píseň nemá", A.db.session.get(A.Strana, druha_id).pisne == [])
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
             page.close()
 

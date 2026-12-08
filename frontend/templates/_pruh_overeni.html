@@ -6,7 +6,7 @@
 {% if current_user.is_authenticated and not guest and not current_user.email_verified %}
 <div class="pruh-overeni">
   <span>
-    Ověřte prosím svou e-mailovou adresu <strong>{{ current_user.email }}</strong>.
+    E-mailová adresa <strong>{{ current_user.email }}</strong> zatím není ověřená.
     Bez toho nejde zakládat vlastní zpěvníky ani je stahovat.
   </span>
   <form method="POST" action="{{ url_for('poslat_overeni_znovu') }}">

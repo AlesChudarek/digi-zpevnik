@@ -523,7 +523,7 @@
         const bookId = tr.getAttribute('data-songbook-id');
         if (!songId || !bookId) return;
 
-        const ok = await confirmDelete('Opravdu chcete tuto písničku odstranit ze zpěvníku?');
+        const ok = await confirmDelete('Odstranit písničku ze zpěvníku?');
         if (!ok) return;
 
         try {

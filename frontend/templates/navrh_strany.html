@@ -438,6 +438,7 @@
     <div class="panel-zalozky" role="tablist" aria-label="Panel">
       <button type="button" role="tab" data-zalozka="text">Styly</button>
       <button type="button" role="tab" data-zalozka="akordy">Akordy</button>
+      {% if kontext %}<button type="button" role="tab" data-zalozka="pisen">Píseň</button>{% endif %}
     </div>
     <div class="panel-obsah" data-panel="text" role="tabpanel">
     <section class="karta" id="panel-znacka" hidden>
@@ -533,6 +534,20 @@
       </div>
     </section>
     </div>
+    {% if kontext %}
+    {# Písně na straně: obsah zpěvníku a hledání. Vyplňuje navrh.js (panel Píseň), ukládá
+       se s Uložit (/api/navrh/strana/<id>/pisne). #}
+    <div class="panel-obsah" data-panel="pisen" role="tabpanel" hidden>
+    <section class="karta" id="karta-pisne">
+      <h2>Píseň na straně</h2>
+      <p class="poznamka">Píseň na straně je v obsahu zpěvníku a v hledání.</p>
+      <ul class="pisne-pokracuje" id="pisne-pokracuje"></ul>
+      <ul class="pisne-strany" id="pisne-strany"></ul>
+      <p class="poznamka" id="pisne-prazdno">Na straně zatím není žádná píseň.</p>
+      <button type="button" class="s-popisem" id="pisen-pridat">+ Přidat píseň</button>
+    </section>
+    </div>
+    {% endif %}
   </aside>
 </div>
 

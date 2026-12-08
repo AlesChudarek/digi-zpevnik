@@ -1300,7 +1300,7 @@ let otiskPriNacteni = null;   // upravovaná strana; protější má spoj.druha.
 const otiskStrany = (lp = KONTEXT ? KONTEXT.lp : 'P') => JSON.stringify({
   o: castStrany(lp).doc.toJSON(), n: { ...nastaveniStrany(lp), nahledCisla: 0, nahledStrany: '' } });
 const neulozenoStrana = (lp) => otiskStrany(lp) !== (spoj && lp !== KONTEXT.lp ? spoj.druha.otisk : otiskPriNacteni);
-const neulozeno = () => !!KONTEXT && (neulozenoStrana(KONTEXT.lp) || (!!spoj && neulozenoStrana(spoj.druha.lp)));
+const neulozeno = () => !!KONTEXT && (neulozenoStrana(KONTEXT.lp) || (!!spoj && neulozenoStrana(spoj.druha.lp)) || pisneZmenene());
 const klicDruhe = () => (spoj ? klicKonceptu({ strana: spoj.druha.st.id }) : null);
 const jineKoncepty = () => (KONTEXT ? koncepty().filter((k) => k.klic !== klicKonceptu(KONTEXT) && k.klic !== klicDruhe()) : []);
 // Rozdělané strany tady na plátně (upravovaná, ve dvojstraně i protější).
@@ -1447,6 +1447,122 @@ let ulozitSe = false;
 let ukladani = null;
 // vse: uložit i ostatní rozdělané strany. Vrací true, když se všechno povedlo. Když se
 // zrovna ukládá (třeba nová strana hned po otevření), počká a uloží znovu.
+// --- písně na straně (panel Píseň) ----------------------------------------------------
+// Píseň na straně patří do obsahu zpěvníku a do hledání. Panel ukazuje píseň, která sem
+// pokračuje z předchozí strany (jen k vidění), a písně, které tu začínají - ty jde
+// přidat, přejmenovat a odebrat. Ukládá se s Uložit (ulozPisne), ne hned.
+let pisneUlozene = KONTEXT ? (KONTEXT.pisne || { pokracuje: [], zacinajici: [] }) : null;
+let pisne = KONTEXT ? structuredClone(pisneUlozene.zacinajici) : [];
+const otiskPisni = (z) => JSON.stringify(z.filter((p) => p.song_id || p.nazev.trim())
+  .map((p) => [p.song_id || null, p.nazev.trim(), p.autor.trim()]));
+function pisneZmenene() { return !!KONTEXT && otiskPisni(pisne) !== otiskPisni(pisneUlozene.zacinajici); }
+const maPisen = () => !!KONTEXT && (pisneUlozene.pokracuje.length > 0 || pisne.some((p) => p.song_id || p.nazev.trim()));
+
+// Text prvního odstavce strany se stylem dané role (nadpis, autor) - předvyplnění.
+function textRole(role) {
+  let text = '';
+  view.state.doc.descendants((n) => {
+    if (text || n.type !== N.odstavec) return !text;
+    const st = nastaveni.styly[n.attrs.styl] || knihovna[aktualniId(n.attrs.styl)];
+    if (st && st.role === role && n.textContent.trim()) text = n.textContent.trim();
+    return false;
+  });
+  return text;
+}
+
+function vykresliPisne() {
+  if (!KONTEXT || !el('pisne-strany')) return;
+  const pok = el('pisne-pokracuje');
+  pok.textContent = '';
+  for (const nazev of pisneUlozene.pokracuje) {
+    const li = document.createElement('li');
+    li.textContent = `Pokračuje z předchozí strany: ${nazev}`;
+    pok.appendChild(li);
+  }
+  const seznam = el('pisne-strany');
+  seznam.textContent = '';
+  pisne.forEach((p, i) => {
+    const li = document.createElement('li');
+    const pole = (popis, klic) => {
+      const l = document.createElement('label');
+      l.className = 'radek-pole';
+      const vstup = document.createElement('input');
+      vstup.type = 'text';
+      vstup.maxLength = 200;
+      vstup.value = p[klic];
+      vstup.dataset.pisen = klic;
+      vstup.disabled = !!p.zamcena;
+      vstup.addEventListener('input', () => { p[klic] = vstup.value; obnovStavUlozeni(); });
+      l.append(popis + ' ', vstup);
+      return l;
+    };
+    li.append(pole('Název', 'nazev'), pole('Autor', 'autor'));
+    const odebrat = document.createElement('button');
+    odebrat.type = 'button';
+    odebrat.className = 'pisen-odebrat';
+    odebrat.textContent = 'Odebrat';
+    odebrat.disabled = !!p.pokracuje_dal;
+    odebrat.addEventListener('click', () => { pisne.splice(i, 1); vykresliPisne(); obnovStavUlozeni(); });
+    li.appendChild(odebrat);
+    const pozn = [p.zamcena && 'Píseň je i v jiném zpěvníku - název a autor se tu nemění.',
+      p.pokracuje_dal && 'Pokračuje na další stranu - odebrat jde v editoru zpěvníku.'].filter(Boolean);
+    if (pozn.length) {
+      const e = document.createElement('p');
+      e.className = 'poznamka';
+      e.textContent = pozn.join(' ');
+      li.appendChild(e);
+    }
+    seznam.appendChild(li);
+  });
+  el('pisne-prazdno').hidden = pisne.length > 0 || pisneUlozene.pokracuje.length > 0;
+}
+
+// Nová píseň; první dostane název a autora z odstavců se styly Název a Autor.
+function pridejPisen() {
+  const prvni = !pisne.some((p) => p.song_id || p.nazev.trim());
+  pisne.push({ song_id: null, nazev: prvni ? textRole('nadpis') : '', autor: prvni ? textRole('autor') : '' });
+  vykresliPisne();
+  obnovStavUlozeni();
+  const vstupy = el('pisne-strany').querySelectorAll('input[data-pisen="nazev"]');
+  vstupy[vstupy.length - 1]?.focus();
+}
+
+async function ulozPisne() {
+  const r = await fetch(`/api/navrh/strana/${KONTEXT.strana}/pisne`, {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ zacinajici: pisne.filter((p) => p.song_id || p.nazev.trim()) }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok) throw new Error(d.error || 'Píseň se nepodařilo uložit.');
+  pisneUlozene = d.pisne;
+  KONTEXT.pisne = d.pisne;
+  pisne = structuredClone(d.pisne.zacinajici);
+  vykresliPisne();
+}
+
+// Strana bez písně: před uložením se zeptat, jestli ji nepřidat (jednou za stranu
+// v záložce prohlížeče - strany jako Úvod nebo Obsah píseň mít nemají).
+const KLIC_BEZ_PISNE = 'navrh-bez-pisne';
+// '*' v seznamu: neptat se u žádné strany (testy, které o písních nejsou).
+function bezPisneOdsouhlaseno() {
+  try { const s = JSON.parse(sessionStorage.getItem(KLIC_BEZ_PISNE) || '[]'); return s.includes('*') || s.includes(KONTEXT.strana); } catch (_) { return false; }
+}
+function odsouhlasBezPisne() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(KLIC_BEZ_PISNE) || '[]');
+    if (KONTEXT.strana && !s.includes(KONTEXT.strana)) sessionStorage.setItem(KLIC_BEZ_PISNE, JSON.stringify([...s, KONTEXT.strana]));
+  } catch (_) { /* jen pohodlí */ }
+}
+async function potvrdBezPisne() {
+  if (!KONTEXT || UKAZKA || maPisen() || bezPisneOdsouhlaseno()) return true;
+  const volba = await window.showUnsavedConfirm('Na straně není píseň - nebude v obsahu zpěvníku ani v hledání.',
+    { save: 'Přidat píseň', discard: 'Uložit bez písně', discardStyl: 'neutralni' });
+  if (volba === 'cancel') return false;
+  if (volba === 'save') { prepniPanel(true); prepniZalozku('pisen'); pridejPisen(); return false; }
+  odsouhlasBezPisne();
+  return true;
+}
+
 // Cizí zpěvník (admin, společné úpravy): před prvním uložením upozornit, že se změna
 // projeví i vlastníkovi a dalším - stejně jako editor zpěvníku. Ptá se jednou za
 // otevření editoru (ukládá se i při listování a dvojstraně - ptát se pokaždé by zdržovalo).
@@ -1475,7 +1591,8 @@ async function ulozitStranuTed(vse) {
   if (tlacitko) { tlacitko.disabled = true; tlacitko.textContent = 'Ukládá se…'; }
   let povedlo = false;
   try {
-    if (neulozeno() || !KONTEXT.strana) await ulozAktualni();
+    if (neulozenoStrana(KONTEXT.lp) || (spoj && neulozenoStrana(spoj.druha.lp)) || !KONTEXT.strana) await ulozAktualni();
+    if (pisneZmenene()) await ulozPisne();
     if (vse) await ulozKoncepty(jineKoncepty());
     povedlo = true;
   } catch (chyba) {
@@ -1494,6 +1611,7 @@ async function ulozitStranuTed(vse) {
 
 // Tlačítko Uložit: když jsou rozdělané i jiné strany, zeptá se, jestli je uložit taky.
 async function ulozit() {
+  if ((neulozeno() || !KONTEXT.strana) && !(await potvrdBezPisne())) return false;
   const jine = jineKoncepty();
   if (!jine.length) return ulozitStranu(false);
   // Jiné rozdělané strany (z listování) - zeptat se, jestli uložit i je.
@@ -1916,7 +2034,7 @@ async function ulozSablonu(e) {
   if (!nazev) { chyba.textContent = 'Šablona potřebuje název.'; chyba.hidden = false; return; }
   const zdroj = zdrojStrany(KONTEXT.lp);
   if (JSON.stringify(zdroj.obsah).includes('"src":"data:')) {
-    chyba.textContent = 'Obrázek na straně se ještě nenahrál. Nejdřív stranu uložte.';
+    chyba.textContent = 'Obrázek na straně se ještě nenahrál. Nejdřív je potřeba stranu uložit.';
     chyba.hidden = false;
     return;
   }
@@ -3291,10 +3409,14 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
 
 napojPanel();
 napojListu();
+if (KONTEXT && el('pisen-pridat')) {
+  el('pisen-pridat').addEventListener('click', () => pridejPisen());
+  vykresliPisne();
+}
 napojPanelAkordu();
 nastavVysku();
 prepniZalozku((() => {
-  try { const z = localStorage.getItem(KLIC_ZALOZKY); return ['text', 'akordy'].includes(z) ? z : 'text'; } catch (_) { return 'text'; }
+  try { const z = localStorage.getItem(KLIC_ZALOZKY); return koren.querySelector(`[data-zalozka="${z}"]`) ? z : 'text'; } catch (_) { return 'text'; }
 })());
 nactiPanelVidet();
 pouzijNastaveni();

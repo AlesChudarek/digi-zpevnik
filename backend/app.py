@@ -1348,7 +1348,7 @@ def login():
         if zbyva is not None:
             # Heslo se schválně ani neověřuje - jinak by šlo měřením času zjistit,
             # jestli bylo správné.
-            flash(f'Příliš mnoho pokusů o přihlášení. Zkuste to znovu za {zbyva} min.', 'error')
+            flash(f'Příliš mnoho pokusů o přihlášení. Další pokus jde za {zbyva} min.', 'error')
             return render_template('auth.html')
 
         user = User.query.filter_by(email=email).first()
@@ -1405,10 +1405,10 @@ def register():
             # Dovnitř tedy může, jen s omezením a s pruhem nahoře.
             login_user(new_user)
             if posli_overovaci_email(new_user):
-                flash('Registrace proběhla. Poslali jsme vám ověřovací e-mail.', 'success')
+                flash('Registrace proběhla. Na adresu odešel ověřovací e-mail.', 'success')
             else:
                 flash('Registrace proběhla, ale ověřovací e-mail se nepodařilo odeslat. '
-                      'Adresa může obsahovat překlep nebo neexistovat - zkontrolujte ji '
+                      'Adresa může obsahovat překlep nebo neexistovat - opravit ji jde '
                       'v nabídce účtu (Účet → E-mail).', 'error')
             return redirect(url_for('vitejte'))
 
@@ -1450,24 +1450,24 @@ def posli_overovaci_email(user) -> bool:
             "Potvrzení e-mailové adresy - Digi zpěvník",
             "Dobrý den,\n\n"
             "někdo si na webu Digi zpěvník zaregistroval účet s touto e-mailovou adresou. "
-            "Pokud jste to byli vy, potvrďte prosím adresu otevřením následující stránky "
-            "a stisknutím tlačítka:\n\n"
+            "Registraci dokončí potvrzení adresy - otevřením následující stránky "
+            "a stisknutím tlačítka na ní:\n\n"
             f"{odkaz}\n\n"
             "Odkaz platí 24 hodin. Samotné otevření stránky nic nepotvrzuje, potvrzení "
             "provede až stisknutí tlačítka.\n\n"
-            "Pokud jste se neregistrovali, nemusíte dělat nic. Bez potvrzení se s adresou "
-            "nedá pracovat a účet zůstane omezený.\n\n"
+            "Bez potvrzení se s adresou nedá pracovat a účet zůstane omezený - zprávu, "
+            "která přišla omylem, stačí smazat.\n\n"
             "https://digizpevnik.cz\n\n"
-            "Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.\n",
+            "Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.\n",
             "<p>Dobrý den,</p>"
             "<p>někdo si na webu <strong>Digi zpěvník</strong> zaregistroval účet s touto "
-            "e-mailovou adresou. Pokud jste to byli vy, potvrďte prosím adresu:</p>"
+            "e-mailovou adresou. Registraci dokončí potvrzení adresy:</p>"
             f'<p><a href="{odkaz}">Potvrdit e-mailovou adresu</a></p>'
             "<p>Odkaz platí 24 hodin. Samotné otevření stránky nic nepotvrzuje, potvrzení "
             "provede až stisknutí tlačítka na ní.</p>"
-            "<p>Pokud jste se neregistrovali, nemusíte dělat nic. Bez potvrzení se "
-            "s adresou nedá pracovat a účet zůstane omezený.</p>"
-            "<p>Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.</p>",
+            "<p>Bez potvrzení se s adresou nedá pracovat a účet zůstane omezený - zprávu, "
+            "která přišla omylem, stačí smazat.</p>"
+            "<p>Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.</p>",
         )
         return True
     except Exception as chyba:  # noqa: BLE001 - registrace nesmí spadnout kvůli poště
@@ -1830,7 +1830,7 @@ def zmena_emailu():
     return jsonify({'ok': True, 'zprava': 'E-mail je změněný. ' + (
         'Na novou adresu jsme poslali ověřovací e-mail.' if odeslano else
         'Ověřovací e-mail se ale nepodařilo odeslat. Adresa může obsahovat překlep nebo '
-        'neexistovat - zkontrolujte ji a pošlete ověření znovu.')})
+        'neexistovat - po opravě jde ověření poslat znovu.')})
 
 
 # ---------- Verze a Novinky (CHANGELOG.md, backend/verze.py) ----------
@@ -2057,7 +2057,7 @@ def smazat_ucet():
         if spravce is not None:
             flash(f'Účet {email} byl odstraněn.', 'success')
             return redirect(url_for('sprava_uzivatelu'))
-        flash('Váš účet byl odstraněn.', 'success')
+        flash('Účet byl odstraněn.', 'success')
         return redirect(url_for('index'))
 
     return render_template('smazat_ucet.html', zpevniky=moje)
@@ -2085,26 +2085,26 @@ def zapomenute_heslo():
                         user.email,
                         "Obnova hesla - Digi zpěvník",
                         "Dobrý den,\n\n"
-                        "někdo požádal o obnovu hesla k účtu na webu Digi zpěvník. Pokud "
-                        "jste to byli vy, nastavte si nové heslo na této stránce:\n\n"
+                        "někdo požádal o obnovu hesla k účtu na webu Digi zpěvník. Nové heslo "
+                        "jde nastavit na této stránce:\n\n"
                         f"{odkaz}\n\n"
-                        "Odkaz platí dvě hodiny a dá se použít jen jednou. Jakmile si "
-                        "heslo změníte, přestane platit.\n\n"
-                        "Pokud jste o obnovu nežádali, nemusíte dělat nic. Vaše heslo "
-                        "zůstává beze změny a nikdo se k účtu nedostal.\n\n"
+                        "Odkaz platí dvě hodiny a dá se použít jen jednou. Po změně "
+                        "hesla přestane platit.\n\n"
+                        "Bez otevření odkazu zůstává heslo beze změny a nikdo se k účtu "
+                        "nedostal - zprávu, která přišla omylem, stačí smazat.\n\n"
                         "https://digizpevnik.cz\n\n"
-                        "Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.\n",
+                        "Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.\n",
                         "<p>Dobrý den,</p>"
                         "<p>někdo požádal o obnovu hesla k účtu na webu "
-                        "<strong>Digi zpěvník</strong>. Pokud jste to byli vy, nastavte si "
-                        "nové heslo:</p>"
+                        "<strong>Digi zpěvník</strong>. Nové heslo jde nastavit "
+                        "tady:</p>"
                         f'<p><a href="{odkaz}">Nastavit nové heslo</a></p>'
-                        "<p>Odkaz platí dvě hodiny a dá se použít jen jednou. Jakmile si "
-                        "heslo změníte, přestane platit.</p>"
-                        "<p>Pokud jste o obnovu nežádali, nemusíte dělat nic. Vaše heslo "
-                        "zůstává beze změny a nikdo se k účtu nedostal.</p>"
-                        "<p>Tato zpráva byla vygenerována automaticky, neodpovídejte "
-                        "na ni.</p>",
+                        "<p>Odkaz platí dvě hodiny a dá se použít jen jednou. Po změně "
+                        "hesla přestane platit.</p>"
+                        "<p>Bez otevření odkazu zůstává heslo beze změny a nikdo se k účtu "
+                        "nedostal - zprávu, která přišla omylem, stačí smazat.</p>"
+                        "<p>Tato zpráva byla vygenerována automaticky, odpovědi "
+                        "na ni se nečtou.</p>",
                     )
                 except Exception as chyba:  # noqa: BLE001
                     app.logger.error("Obnova hesla pro %s se neodeslala: %s", email, chyba)
@@ -2135,7 +2135,7 @@ def obnova_hesla(token):
         odhlas_vsude(user)
         db.session.commit()
         zapomen_pokusy(user.email)
-        flash('Heslo bylo změněno, můžete se přihlásit.', 'success')
+        flash('Heslo bylo změněno, teď jde přihlásit.', 'success')
         return redirect(url_for('login'))
     return render_template('heslo.html', rezim='nastaveni', token=token)
 
@@ -2181,12 +2181,12 @@ def poslat_overeni_znovu():
         return odpoved(False, 'Adresa už je ověřená.')
     # Stejné počítadlo jako u přihlašování, ať z toho není nástroj na zahlcení cizí schránky.
     if prihlaseni_zablokovano(current_user.email) is not None:
-        return odpoved(False, 'Ověřovací e-mail jsme právě posílali. Zkuste to prosím za chvíli.')
+        return odpoved(False, 'Ověřovací e-mail odešel před chvílí. Další jde poslat za pár minut.')
     zaznamenej_neuspesny_pokus(current_user.email)
     if posli_overovaci_email(current_user):
         return odpoved(True, 'Ověřovací e-mail jsme poslali znovu.')
     return odpoved(False, 'E-mail se nepodařilo odeslat. Adresa může obsahovat překlep nebo '
-                          'neexistovat - zkontrolujte ji v okně Účet, případně ji opravte.')
+                          'neexistovat - opravit ji jde v okně Účet.')
 
 
 @app.route('/api/songbook/<songbook_id>/toc')
@@ -2989,6 +2989,7 @@ def _kontext_editoru(sb, strana=None, za=None):
     index = strana.poradi if strana is not None else (za.poradi + 1 if za is not None else 0)
     return {
         **_cizi_zpevnik(sb),
+        'pisne': _pisne_strany(strana),
         'zpevnik': sb.id, 'nazev': sb.title or '', 'strana': strana.id if strana else None,
         'za': (za.id if za else 0) if strana is None else None,
         'navrh': strana.navrzena_id if strana else None,
@@ -3374,7 +3375,7 @@ def sprava_preved_zpevnik(songbook_id):
     data = request.get_json(silent=True) or {}
     novy = db.session.get(User, data.get('komu')) if isinstance(data.get('komu'), int) else None
     if novy is None or is_guest(novy):
-        return jsonify({'ok': False, 'error': 'Vyberte uživatele, na kterého zpěvník převést.'}), 400
+        return jsonify({'ok': False, 'error': 'Chybí uživatel, na kterého zpěvník převést.'}), 400
     if novy.id == sb.owner_id:
         return jsonify({'ok': False, 'error': 'Tenhle uživatel už zpěvník vlastní.'}), 400
     stary = db.session.get(User, sb.owner_id) if sb.owner_id else None
@@ -4842,6 +4843,97 @@ def _uloz_strany(sb, data, koren, ke_smazani):
     smaz_pisne_mimo_zpevniky(dotcene_pisne)
 
 
+def _pisne_strany(strana):
+    """Písně na straně pro panel Píseň v editoru stran: `pokracuje` - písně z předchozí
+    strany (jen k vidění), `zacinajici` - písně, které tu začínají. U začínající
+    `zamcena` (je i v jiném zpěvníku, přejmenování by se projevilo tam) a `pokracuje_dal`
+    (pokračuje na další stranu - odebrat jde jen v editoru zpěvníku)."""
+    if strana is None:
+        return {'pokracuje': [], 'zacinajici': []}
+    sb = strana.songbook
+    dalsi = Strana.query.filter_by(songbook_id=sb.id, poradi=strana.poradi + 1).first()
+    dal = {v.song_id for v in dalsi.pisne if v.poradi_v_pisni > 1} if dalsi else set()
+    zacinajici = [v for v in strana.pisne if v.poradi_v_pisni == 1]
+    jinde = _pisne_jinde(sb.id, {v.song_id for v in zacinajici})
+    return {
+        'pokracuje': [v.song.title for v in strana.pisne if v.poradi_v_pisni > 1],
+        'zacinajici': [{
+            'song_id': v.song_id, 'nazev': v.song.title,
+            'autor': (v.song.author.name if v.song.author else '') or '',
+            'zamcena': v.song_id in jinde, 'pokracuje_dal': v.song_id in dal,
+        } for v in zacinajici],
+    }
+
+
+def _id_autora(jmeno):
+    jmeno = (jmeno or '').strip() or '-'
+    a = Author.query.filter_by(name=jmeno).first()
+    if a is None:
+        a = Author(name=jmeno)
+        db.session.add(a)
+        db.session.flush()
+    return a.id
+
+
+@app.route('/api/navrh/strana/<int:strana_id>/pisne', methods=['POST'])
+@login_required
+def uloz_pisne_strany(strana_id):
+    """Písně, které na straně začínají (panel Píseň v editoru stran). Pokračování z
+    předchozí strany zůstává; píseň, která pokračuje na další stranu, odebrat nejde.
+    Nová píseň se založí, přejmenovat jde jen píseň, která není v jiném zpěvníku."""
+    strana = db.session.get(Strana, strana_id)
+    sb = strana.songbook if strana else None
+    if strana is None or not _smi_navrhovat_ve_zpevniku(sb):
+        return jsonify({'ok': False, 'error': 'Strana nenalezena.'}), 404
+    data = request.get_json(silent=True) or {}
+    seznam = data.get('zacinajici')
+    if not isinstance(seznam, list) or len(seznam) > 20:
+        return jsonify({'ok': False, 'error': 'Neplatný seznam písní.'}), 400
+    pred = _pisne_strany(strana)
+    puvodni = {p['song_id']: p for p in pred['zacinajici']}
+    vazby_pokracovani = [v for v in strana.pisne if v.poradi_v_pisni > 1]
+    nove_ids = []
+    for pisen in seznam:
+        if not isinstance(pisen, dict):
+            return jsonify({'ok': False, 'error': 'Neplatná píseň.'}), 400
+        nazev = str(pisen.get('nazev') or '').strip()[:200]
+        autor = str(pisen.get('autor') or '').strip()[:200]
+        song_id = pisen.get('song_id')
+        if song_id:
+            if song_id not in puvodni:
+                return jsonify({'ok': False, 'error': 'Píseň na straně není.'}), 400
+            if not puvodni[song_id]['zamcena']:
+                if not nazev:
+                    return jsonify({'ok': False, 'error': 'Píseň nemá název.'}), 400
+                song = db.session.get(Song, song_id)
+                song.title = nazev
+                song.author_id = _id_autora(autor)
+        else:
+            if not nazev:
+                return jsonify({'ok': False, 'error': 'Píseň nemá název.'}), 400
+            song = Song(id=f"custom_{uuid4().hex[:12]}", title=nazev, author_id=_id_autora(autor))
+            db.session.add(song)
+            song_id = song.id
+        if song_id in nove_ids:
+            return jsonify({'ok': False, 'error': 'Táž píseň je na straně dvakrát.'}), 400
+        nove_ids.append(song_id)
+    odebrane = [p for sid, p in puvodni.items() if sid not in nove_ids]
+    for p in odebrane:
+        if p['pokracuje_dal']:
+            return jsonify({'ok': False, 'error': f'Píseň „{p["nazev"]}“ pokračuje na další stranu - '
+                                                  'odebrat ji jde v editoru zpěvníku.'}), 409
+    stare = {v.song_id: v for v in strana.pisne if v.poradi_v_pisni == 1}
+    strana.pisne = vazby_pokracovani + [stare.get(sid) or PisenNaStrane(song_id=sid, poradi_v_pisni=1)
+                                        for sid in nove_ids]
+    if strana.pisne:
+        strana.popisek = None       # popisek má jen strana bez písně (jako editor zpěvníku)
+    db.session.flush()
+    smaz_pisne_mimo_zpevniky({p['song_id'] for p in odebrane})
+    db.session.commit()
+    schedule_export_warm(sb.id)
+    return jsonify({'ok': True, 'pisne': _pisne_strany(strana)})
+
+
 def _smi_videt_pisen(song_id):
     """Píseň z jiného zpěvníku smí editor použít, jen když ten zpěvník uživatel vidí."""
     for (sb_id,) in (db.session.query(Strana.songbook_id)
@@ -4865,7 +4957,7 @@ def uloz_zpevnik(songbook_id=None):
     import json as _json
     if songbook_id is None:
         if is_guest(current_user) or not smi_tvorit(current_user):
-            return jsonify({'ok': False, 'error': 'Nejdřív si prosím ověřte e-mailovou adresu.'}), 403
+            return jsonify({'ok': False, 'error': 'Nejdřív je potřeba ověřit e-mailovou adresu.'}), 403
         verejny = request.form.get('verejny') == '1'
         if verejny and not is_admin(current_user):
             return jsonify({'ok': False, 'error': 'Veřejný zpěvník může vytvořit jen admin.'}), 403
@@ -6515,24 +6607,24 @@ def upozorni_na_zamky(ted=None, posli=None) -> list:
                 f"účet {u.email} na webu Digi zpěvník je přes limit místa, a proto se {zamkl} "
                 f"{pocet} {slovo}. Zamčený zpěvník nejde otevřít ani stáhnout, nic se z něj "
                 "ale nemaže.\n\n"
-                "Zamčené zpěvníky najdete v Mých zpěvnících:\n"
+                "Zamčené zpěvníky jsou v Mých zpěvnících:\n"
                 "https://digizpevnik.cz/my-songbooks\n\n"
                 "Odemknou se samy, jakmile se účet do limitu zase vejde - po smazání nebo "
                 "opuštění některého zpěvníku, nebo po ubrání stran z vlastního zpěvníku "
-                "v editoru. Limit se mohl překročit i bez vašeho zásahu, například když "
+                "v editoru. Limit se mohl překročit i bez zásahu majitele, například když "
                 "někdo přidal strany do společného zpěvníku.\n\n"
-                "Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.\n",
+                "Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.\n",
                 "<p>Dobrý den,</p>"
                 f"<p>účet {escape(u.email)} na webu <strong>Digi zpěvník</strong> je přes limit "
                 f"místa, a proto se {zamkl} {pocet} {slovo}. Zamčený zpěvník nejde otevřít ani "
                 "stáhnout, nic se z něj ale nemaže.</p>"
-                '<p><a href="https://digizpevnik.cz/my-songbooks">Zamčené zpěvníky najdete '
+                '<p><a href="https://digizpevnik.cz/my-songbooks">Zamčené zpěvníky jsou '
                 "v Mých zpěvnících</a></p>"
                 "<p>Odemknou se samy, jakmile se účet do limitu zase vejde - po smazání nebo "
                 "opuštění některého zpěvníku, nebo po ubrání stran z vlastního zpěvníku "
-                "v editoru. Limit se mohl překročit i bez vašeho zásahu, například když "
+                "v editoru. Limit se mohl překročit i bez zásahu majitele, například když "
                 "někdo přidal strany do společného zpěvníku.</p>"
-                "<p>Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.</p>")
+                "<p>Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.</p>")
             u.zamky_email = ted
         komu.append(u.email)
     if posli is not None:
@@ -6601,18 +6693,18 @@ def neaktivni_ucty(ted=None, posli=None) -> dict:
                     "Účet bude smazán - Digi zpěvník",
                     "Dobrý den,\n\n"
                     f"účet {u.email} na webu Digi zpěvník nikdo nepoužil déle než rok. "
-                    f"Pokud ho chcete zachovat, stačí se do {do} přihlásit:\n"
+                    f"Zachovat ho jde přihlášením do {do}:\n"
                     "https://digizpevnik.cz/login\n\n"
-                    "Jinak bude účet smazán i s vlastními zpěvníky. Kdo s vámi upravoval "
+                    "Jinak bude účet smazán i s vlastními zpěvníky. Kdo s tímto účtem upravoval "
                     "společný zpěvník, dostane jeho kopii.\n\n"
-                    "Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.\n",
+                    "Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.\n",
                     "<p>Dobrý den,</p>"
                     f"<p>účet {escape(u.email)} na webu <strong>Digi zpěvník</strong> nikdo "
-                    f"nepoužil déle než rok. Pokud ho chcete zachovat, stačí se do {do} "
-                    'přihlásit: <a href="https://digizpevnik.cz/login">digizpevnik.cz</a></p>'
-                    "<p>Jinak bude účet smazán i s vlastními zpěvníky. Kdo s vámi upravoval "
+                    f"nepoužil déle než rok. Zachovat ho jde přihlášením do {do}: "
+                    '<a href="https://digizpevnik.cz/login">digizpevnik.cz</a></p>'
+                    "<p>Jinak bude účet smazán i s vlastními zpěvníky. Kdo s tímto účtem upravoval "
                     "společný zpěvník, dostane jeho kopii.</p>"
-                    "<p>Tato zpráva byla vygenerována automaticky, neodpovídejte na ni.</p>")
+                    "<p>Tato zpráva byla vygenerována automaticky, odpovědi na ni se nečtou.</p>")
                 u.neaktivita_email = ted
         elif ted - u.neaktivita_email >= NEAKTIVNI_LHUTA:
             ke_smazani.append(u)
@@ -6758,9 +6850,9 @@ def posli_test(adresa):
         "Aplikace posílá jen dva druhy zpráv: potvrzení e-mailové adresy při registraci "
         "a odkaz na obnovu zapomenutého hesla. Žádné novinky ani nabídky rozesílat "
         "nebudeme.\n\n"
-        "Pokud vám tato zpráva přišla omylem, nic se neděje a stačí ji smazat. Nikdo "
-        "vás na jejím základě nikam nepřihlásil ani neregistroval.\n\n"
-        "Zpěvníky najdete na https://digizpevnik.cz\n\n"
+        "Zprávu, která přišla omylem, stačí smazat. Nikdo na jejím základě "
+        "nikam nepřihlásil ani neregistroval.\n\n"
+        "Zpěvníky jsou na https://digizpevnik.cz\n\n"
         "Tato zpráva byla vygenerována automaticky.\n",
         "<p>Dobrý den,</p>"
         "<p>tohle je testovací zpráva z aplikace <strong>Digi zpěvník</strong>, která "
@@ -6770,9 +6862,9 @@ def posli_test(adresa):
         "<p>Aplikace posílá jen dva druhy zpráv: potvrzení e-mailové adresy při registraci "
         "a odkaz na obnovu zapomenutého hesla. Žádné novinky ani nabídky rozesílat "
         "nebudeme.</p>"
-        "<p>Pokud vám tato zpráva přišla omylem, nic se neděje a stačí ji smazat. Nikdo "
-        "vás na jejím základě nikam nepřihlásil ani neregistroval.</p>"
-        "<p>Zpěvníky najdete na <a href=\"https://digizpevnik.cz\">digizpevnik.cz</a></p>"
+        "<p>Zprávu, která přišla omylem, stačí smazat. Nikdo na jejím základě "
+        "nikam nepřihlásil ani neregistroval.</p>"
+        "<p>Zpěvníky jsou na <a href=\"https://digizpevnik.cz\">digizpevnik.cz</a></p>"
         "<p>Tato zpráva byla vygenerována automaticky.</p>",
     )
     click.echo(f"Odesláno na {adresa}")

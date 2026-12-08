@@ -8,11 +8,11 @@
     <p>Chystáte se nevratně zrušit účet <strong>{{ current_user.email }}</strong>.</p>
 
     {% if zpevniky %}
-      <p>Spolu s ním zmizí i tyhle vaše zpěvníky včetně nahraných obrázků:</p>
+      <p>Spolu s ním zmizí i tyto vlastní zpěvníky včetně nahraných obrázků:</p>
       <ul class="seznam">
         {% for sb in zpevniky %}<li>{{ sb.title or sb.id }}</li>{% endfor %}
       </ul>
-      <p class="drobne">Písničky, které jste přidali do cizích zpěvníků, tam zůstanou —
+      <p class="drobne">Písničky přidané do cizích zpěvníků tam zůstanou —
          mažou se jen obrázky, na které už nikdo jiný neukazuje.</p>
     {% else %}
       <p>Žádné vlastní zpěvníky nemáte, takže se maže jen samotný účet.</p>

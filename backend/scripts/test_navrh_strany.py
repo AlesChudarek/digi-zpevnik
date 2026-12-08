@@ -164,8 +164,8 @@ def test_rozlozeni(page):
     page.wait_for_timeout(200)
     ok('ikony ovládání jsou vidět', all(w >= 16 for w in J("""[...document.querySelectorAll('.navrh-hlava svg, .navrh-nastroje svg, .navrh-kontext svg')]
        .filter(s => !s.closest('[hidden]') && s.closest('button, label, a, .kontext-stitek').offsetParent).map(s => s.getBoundingClientRect().width)""")))
-    ok('panel má záložky Styly a Akordy (vlastnosti strany jsou v liště, když není nic vybrané)',
-       J("[...document.querySelectorAll('[data-zalozka]')].map(b => b.textContent.trim())") == ['Styly', 'Akordy'])
+    ok('panel má záložky Styly, Akordy a Píseň (vlastnosti strany jsou v liště, když není nic vybrané)',
+       J("[...document.querySelectorAll('[data-zalozka]')].map(b => b.textContent.trim())") == ['Styly', 'Akordy', 'Píseň'])
     ok('na záložce Styly jsou styly odstavců',
        J("document.querySelector('[data-panel=\"text\"] > section:not([hidden])').textContent.includes('Styly odstavců')"))
     STAV = """(() => ({ vyber: document.getElementById('navrh').dataset.vyber, nastroj: document.getElementById('navrh').dataset.nastroj,

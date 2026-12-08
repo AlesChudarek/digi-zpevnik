@@ -595,9 +595,8 @@ window.Stahovani = (function () {
     if (tisk) {
       // Na telefonu a v některých prohlížečích se tisk ze skrytého rámu neotevře;
       // odkaz je pak jediná cesta, proto je vidět vždycky.
-      okno.cislo.innerHTML = 'Otevírá se tiskový dialog. Pokud se neotevře, ' +
-        `<a href="${doAtributu(url)}" target="_blank" rel="noopener">otevřete PDF</a> ` +
-        'a vytiskněte ho z prohlížeče.';
+      okno.cislo.innerHTML = 'Otevírá se tiskový dialog. Když se neotevře, vytisknout jde ' +
+        `<a href="${doAtributu(url)}" target="_blank" rel="noopener">PDF otevřené v prohlížeči</a>.`;
     }
     okno.cislo.classList.remove('stahovani-chyba');
     okno.vypln.classList.remove('ceka');
@@ -656,7 +655,7 @@ window.Stahovani = (function () {
       let hlaska = null;
       try { hlaska = (await odpoved.json()).error; } catch (e) { /* níž náhradní */ }
       hlaska = hlaska || {
-        429: 'Server teď skládá jiný zpěvník, zkus to za chvíli.',
+        429: 'Server teď skládá jiný zpěvník, další pokus jde za chvíli.',
         413: 'Zpěvník je na stažení příliš velký.',
       }[odpoved.status];
       chyba(hlaska || 'Stažení se nepovedlo.');
@@ -674,7 +673,7 @@ window.Stahovani = (function () {
       // Zavřené okno znamená "nečekám" - ptát se dál by nemělo komu co ukázat.
       if (bezi !== klic) return;
       if (Date.now() - zacatek > 10 * 60 * 1000) {
-        chyba('Trvá to podezřele dlouho. Zkus to prosím znovu.');
+        chyba('Trvá to podezřele dlouho. Další pokus může pomoct.');
         return;
       }
       let j = { state: 'error' };

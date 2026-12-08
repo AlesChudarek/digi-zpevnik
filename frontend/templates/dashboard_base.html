@@ -558,7 +558,7 @@
                 <span>Zabrané místo</span>
                 <span class="ucet-misto-cislo">
                   {% if misto.stav != 'ok' %}<span class="ucet-misto-znak napoveda-tuk"
-                       data-napoveda="{% if misto.zamceno %}Účet je přes limit, zamčené zpěvníky: {{ misto.zamceno }}. Odemknou se, až se účet do limitu zase vejde - po smazání nebo opuštění zpěvníku.{% elif misto.stav == 'kriticky' %}Máte skoro plno. Až místo dojde, nepůjde nahrát další stránka — uvolněte ho smazáním zpěvníku, který už nepotřebujete.{% else %}Zabrali jste víc než polovinu. Až místo dojde, nepůjde nahrát další stránka.{% endif %}"
+                       data-napoveda="{% if misto.zamceno %}Účet je přes limit, zamčené zpěvníky: {{ misto.zamceno }}. Odemknou se, až se účet do limitu zase vejde - po smazání nebo opuštění zpěvníku.{% elif misto.stav == 'kriticky' %}Místo je skoro plné. Až dojde, nepůjde nahrát další stránka — uvolní ho smazání zpěvníku, který už není potřeba.{% else %}Zabraná je víc než polovina místa. Až dojde, nepůjde nahrát další stránka.{% endif %}"
                        aria-label="Upozornění na místo">!</span>{% endif %}
                   {{ mb(misto.zabrano) }} z {{ mb(misto.kvota) }}
                 </span>

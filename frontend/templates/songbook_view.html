@@ -862,7 +862,7 @@
   const TOC_ADD_TOOLTIP = {{ ('Pouze pro přihlášené uživatele' if guest else 'Přidat do vlastního zpěvníku') | tojson }};
   const TOC_CAN_REMOVE = {{ (not guest and songbook_is_private and can_manage_songbook) | tojson }};
   const TOC_REMOVE_TOOLTIP = "Odstranit ze zpěvníku";
-  const TOC_REMOVE_CONFIRM_MESSAGE = "Opravdu chcete odstranit písničku ze zpěvníku?";
+  const TOC_REMOVE_CONFIRM_MESSAGE = "Odstranit písničku ze zpěvníku?";
   const TOC_REMOVE_CONFIRM_OK = "Odstranit";
   let currentMode = 'double';
 

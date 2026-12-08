@@ -1387,15 +1387,16 @@ kdo maže.
               Claude psal sloku hned za refrén bez prázdného řádku (každý řádek je odstavec)
         - [X] záložka Zpětná vazba je pod oknem editoru zpěvníku (z-index)
         - [X] texty neosobně: „Klikni nebo přetáhni…“ (editor zpěvníku), „Vyberte…“ (editor stran)
-        - [ ] vykání jinde na webu (heslo.html, hlášky serveru „Zkuste…“, správa „Vyberte…“)
+        - [X] vykání i tykání na celém webu přepsané neosobně (stránky účtu, e-maily, hlášky)
         - [X] kopie zpěvníku: „(kopie 2)“ místo „(kopie) (kopie)“
-        - [ ] Zpět i pro změny stylů
-        - [ ] píseň navržená v editoru stran do obsahu: nabídnout podle odstavce Název/Autor
+        - [-] ~~Zpět i pro změny stylů~~ - Aleš nechce (8. 12.)
+        - [X] píseň navržená v editoru stran do obsahu: panel Píseň (přidat, přejmenovat,
+              odebrat; předvyplní Název/Autor) a dotaz při Uložit strany bez písně
         - [X] zapamatovat přiblížení při listování stranami
         - [X] odkaz „‹ Zpěvník“ v editoru stran: zpět tam, odkud uživatel přišel (výběr v liště)
         - [X] zamčené prvky propadají (obrázky a náplasti): klik projde skrz, Alt+klik vybere, přes ně jde přidávat
               (Aleš 8. 12.); podklad (sken) = obyčejný zamčený obrázek - teď s ním po
-              Alt+kliku nejde nic dělat. Otevřené: zamčený textový rámeček (text jde psát)
+              Alt+kliku nejde nic dělat. Zamčený textový rámeček propadat nemá (Aleš 8. 12.: text jde psát dál)
 
 ## Rucne pridane - pokud tohle cte llm, prepis todo pod timto nadpisem do spravne kategorie
 popis pri pokusu ulozeni s presahy mimo stranku je zbytecne dlouhy. jen zminit ze se bud zachovaji na obou stranach nebo jen na jedne s vetsinou.

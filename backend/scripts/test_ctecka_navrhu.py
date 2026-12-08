@@ -74,8 +74,11 @@ def ok(popis, podminka, detail=""):
         selhani.append(popis)
 
 
-def prihlas(prohlizec, base):
+def prihlas(prohlizec, base, bez_pisne=True):
     page = prohlizec.new_page(viewport={"width": 1400, "height": 1000})
+    # Dotaz „Na straně není píseň“ jen v testu písní (bez_pisne=False).
+    if bez_pisne:
+        page.add_init_script("sessionStorage.setItem('navrh-bez-pisne', '[\"*\"]')")
     chyby = []
     page.on("pageerror", lambda e: chyby.append(str(e)))
     page.goto(base + "/login")

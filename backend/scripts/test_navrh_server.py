@@ -287,6 +287,36 @@ def main():
     ok("a stránka editoru pro takové místo vrátí do zpěvníku",
        premium.get(f"/editor-strany/nova?zpevnik=test-navrh-ed&za={s0_id}").status_code == 302)
 
+    print("\n── písně na straně (panel Píseň) ──")
+    with A.app.app_context():
+        s0, s1 = A.db.session.get(A.Songbook, "test-navrh-ed").strany[:2]
+        s0_id, s1_id = s0.id, s1.id
+    k = kontext(premium, f"/editor-strany/{s0_id}")
+    ok("editor zná písně strany: začíná tu Dlouhá a pokračuje dál",
+       k and [(p["song_id"], p["pokracuje_dal"]) for p in k["pisne"]["zacinajici"]] == [("test-navrh-pisen", True)], k and k["pisne"])
+    k1 = kontext(premium, f"/editor-strany/{s1_id}")
+    ok("na další straně je jako pokračování", k1 and k1["pisne"]["pokracuje"] == ["Dlouhá"] and k1["pisne"]["zacinajici"] == [], k1 and k1["pisne"])
+    posli = lambda c, sid, z: c.post(f"/api/navrh/strana/{sid}/pisne", json={"zacinajici": z})
+    r = posli(premium, s0_id, [])
+    ok("píseň, která pokračuje na další stranu, odebrat nejde", r.status_code == 409 and "pokračuje" in r.get_json()["error"], r.get_json())
+    r = posli(premium, s0_id, [{"song_id": "test-navrh-pisen", "nazev": "Dlouhá píseň", "autor": "Někdo"},
+                               {"nazev": "Krátká", "autor": "Lidová"}])
+    d = r.get_json()
+    with A.app.app_context():
+        pisne_s0 = [(v.song.title, v.song.author.name, v.poradi_v_pisni) for v in A.db.session.get(A.Strana, s0_id).pisne]
+    ok("přejmenování a nová píseň na straně", r.status_code == 200 and pisne_s0 == [("Dlouhá píseň", "Někdo", 1), ("Krátká", "Lidová", 1)], (d, pisne_s0))
+    nova = [p["song_id"] for p in d["pisne"]["zacinajici"] if p["nazev"] == "Krátká"][0]
+    r = posli(premium, s1_id, [{"nazev": "Na pokračování taky"}])
+    with A.app.app_context():
+        pisne_s1 = [(v.song_id, v.poradi_v_pisni) for v in A.db.session.get(A.Strana, s1_id).pisne]
+    ok("strana s pokračováním: pokračování zůstane, nová píseň přibude", r.status_code == 200 and pisne_s1[0] == ("test-navrh-pisen", 2) and len(pisne_s1) == 2, pisne_s1)
+    r = posli(premium, s1_id, [])
+    r = posli(premium, s0_id, [{"song_id": "test-navrh-pisen", "nazev": "Dlouhá", "autor": "Spirituál kvintet"}])
+    with A.app.app_context():
+        ok("odebraná píseň, která už není v žádném zpěvníku, se smaže", A.db.session.get(A.Song, nova) is None and r.status_code == 200)
+    ok("cizí účet písně strany nezmění", posli(bezny, s0_id, [{"nazev": "X"}]).status_code in (403, 404))
+    ok("píseň bez názvu neprojde", posli(premium, s0_id, [{"song_id": "test-navrh-pisen", "nazev": ""}]).status_code == 400)
+
     print("\n── úklid ──")
     kod, n3 = uloz_navrh(premium, zdroj())                  # neuložená verze (žádný zpěvník)
     with A.app.app_context():
