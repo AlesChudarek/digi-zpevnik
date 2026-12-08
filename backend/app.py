@@ -2971,11 +2971,24 @@ def strana_lp(sb, index) -> str:
     return 'P' if (index % 2 == 0) == prvni_vpravo else 'L'
 
 
+def _cizi_zpevnik(sb):
+    """Upravuje se zpěvník někoho jiného (admin, společné úpravy)? Editor zpěvníku
+    i editor stran pak před uložením upozorní, že se změna projeví vlastníkovi a těm,
+    kdo ho upravují společně."""
+    vlastnik = db.session.get(User, sb.owner_id) if sb.owner_id else None
+    return {
+        'cizi': bool(vlastnik and vlastnik.id != current_user.id and not sb.is_public),
+        'vlastnik': vlastnik.email if vlastnik else None,
+        'clenu': UserSongbookAccess.query.filter_by(songbook_id=sb.id).count(),
+    }
+
+
 def _kontext_editoru(sb, strana=None, za=None):
     """Co editor stran potřebuje vědět o místě strany ve zpěvníku. U nové strany
     (`strana` None) pozice za stranou `za` (None = na začátek)."""
     index = strana.poradi if strana is not None else (za.poradi + 1 if za is not None else 0)
     return {
+        **_cizi_zpevnik(sb),
         'zpevnik': sb.id, 'nazev': sb.title or '', 'strana': strana.id if strana else None,
         'za': (za.id if za else 0) if strana is None else None,
         'navrh': strana.navrzena_id if strana else None,
@@ -4079,17 +4092,11 @@ def nacti_zpevnik_pro_editor(songbook_id):
     for role in ('front_outer', 'front_inner', 'back_inner', 'back_outer'):
         cesta = getattr(sb, f'img_path_cover_{role}')
         obalky[role] = {'cesta': cesta, 'jmeno': Path(cesta).name if cesta else None}
-    # Admin smí upravit cizí soukromý zpěvník; editor ho pak před uložením upozorní,
-    # že se změna projeví vlastníkovi (a těm, kdo ho upravují společně).
-    vlastnik = db.session.get(User, sb.owner_id) if sb.owner_id else None
-    cizi = bool(vlastnik and vlastnik.id != current_user.id and not sb.is_public)
     return jsonify({
         'ok': True,
         'zpevnik': {
             'id': sb.id,
-            'cizi': cizi,
-            'vlastnik': vlastnik.email if vlastnik else None,
-            'clenu': UserSongbookAccess.query.filter_by(songbook_id=sb.id).count(),
+            **_cizi_zpevnik(sb),
             'nazev': sb.title,
             'barva': sb.color or '#FFFFFF',
             'prvni_cislo': sb.prvni_cislo_strany or 1,

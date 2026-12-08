@@ -252,6 +252,27 @@ def main():
         cizi_strana = A.Strana.query.filter_by(songbook_id="test-navrh-cizi").first().id
     kod, _ = uloz_do(premium, strana_id=cizi_strana)
     ok("do cizího zpěvníku, který neupravuje, neuloží", kod == 404, kod)
+
+    def kontext(c, adresa):
+        import re
+        html = c.get(adresa).get_data(as_text=True)
+        m = re.search(r'<script type="application/json" id="kontext-strany">(.*?)</script>', html, re.S)
+        return json.loads(m.group(1)) if m else None
+    with A.app.app_context():
+        vlastnik_ciziho = A.db.session.get(A.User, 4).email
+    k = kontext(admin, f"/editor-strany/{cizi_strana}")
+    ok("admin v editoru stran cizího zpěvníku: editor ví, že je cizí a čí (upozorní před uložením)",
+       k and k["cizi"] and k["vlastnik"] == vlastnik_ciziho and k["clenu"] == 0, k and {x: k[x] for x in ("cizi", "vlastnik", "clenu")})
+    with A.app.app_context():
+        A.db.session.add(A.UserSongbookAccess(user_id=3, songbook_id="test-navrh-cizi", permission="edit"))
+        A.db.session.commit()
+    k = kontext(premium, f"/editor-strany/{cizi_strana}")
+    ok("společné úpravy: také cizí, i s počtem upravujících", k and k["cizi"] and k["clenu"] == 1, k and k.get("clenu"))
+    k = kontext(premium, f"/editor-strany/nova?zpevnik=test-navrh-ed&za=0")
+    ok("ve vlastním zpěvníku se nic nehlásí", k and not k["cizi"], k and k.get("cizi"))
+    with A.app.app_context():
+        A.UserSongbookAccess.query.filter_by(user_id=3, songbook_id="test-navrh-cizi").delete()
+        A.db.session.commit()
     with A.app.app_context():
         # Píseň přes strany 1-2: mezi ně nová strana nesmí.
         s0, s1 = A.db.session.get(A.Songbook, "test-navrh-ed").strany[:2]

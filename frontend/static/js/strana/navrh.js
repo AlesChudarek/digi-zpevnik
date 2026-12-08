@@ -1413,8 +1413,22 @@ let ulozitSe = false;
 let ukladani = null;
 // vse: uložit i ostatní rozdělané strany. Vrací true, když se všechno povedlo. Když se
 // zrovna ukládá (třeba nová strana hned po otevření), počká a uloží znovu.
+// Cizí zpěvník (admin, společné úpravy): před prvním uložením upozornit, že se změna
+// projeví i vlastníkovi a dalším - stejně jako editor zpěvníku. Ptá se jednou za
+// otevření editoru (ukládá se i při listování a dvojstraně - ptát se pokaždé by zdržovalo).
+let ciziPotvrzeno = false;
+async function potvrdCizi() {
+  if (!KONTEXT.cizi || ciziPotvrzeno) return true;
+  const zprava = `Zpěvník patří uživateli ${KONTEXT.vlastnik}`
+    + (KONTEXT.clenu ? ` a upravují ho společně další (${KONTEXT.clenu})` : '')
+    + '. Změna se projeví u nich.';
+  ciziPotvrzeno = await window.showConfirm(zprava, 'Uložit cizí zpěvník');
+  return ciziPotvrzeno;
+}
+
 async function ulozitStranu(vse) {
   if (!KONTEXT) return false;
+  if (!(await potvrdCizi())) return false;
   while (ukladani) await ukladani;
   ukladani = ulozitStranuTed(vse);
   try { return await ukladani; } finally { ukladani = null; }
@@ -1910,6 +1924,7 @@ function napojSablony() {
 let pridavaSe = false;
 async function pridejStrany() {
   if (pridavaSe || !KONTEXT || !KONTEXT.strana) return;
+  if (!(await potvrdCizi())) return;
   const kam = koren.querySelector('input[name="ns-kam"]:checked').value;
   const obsah = koren.querySelector('input[name="ns-obsah"]:checked').value;
   const pocet = Math.max(1, Math.min(20, parseInt(el('ns-pocet').value, 10) || 1));
