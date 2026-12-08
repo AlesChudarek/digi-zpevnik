@@ -395,8 +395,8 @@ def main():
             page.click('[data-prikaz="ulozit"]')
             page.wait_for_selector("#app-confirm-overlay", state="visible")
             zprava = page.inner_text("#app-confirm-message")
-            ok("rámeček přes hřbet: při uložení volba, text zůstane obsahem jen jedné strany",
-               zprava.startswith("Přes hřbet dvojstrany přesahují prvky (1).") and "zůstane jen na straně, kde má rámeček střed" in zprava, zprava)
+            ok("rámeček přes hřbet: při uložení krátká otázka, obě strany nebo jedna",
+               zprava == "Přes hřbet dvojstrany přesahují prvky (1). Zachovat je na obou stranách, nebo jen na té, kde je jich větší část?", zprava)
             page.click("#app-confirm-save")     # Zachovat na obou stranách
             page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
             s3 = strany_db()
@@ -436,8 +436,8 @@ def main():
             page.click('[data-prikaz="ulozit"]')
             page.wait_for_selector("#app-confirm-overlay", state="visible")
             tlacitka = page.locator("#app-confirm-overlay button:visible").all_inner_texts()
-            ok("náplast přes hřbet: Zachovat na obou stranách / Oříznout / Zrušit",
-               tlacitka == ["Zachovat na obou stranách", "Oříznout", "Zrušit"], tlacitka)
+            ok("náplast přes hřbet: Zachovat na obou stranách / Jen na jedné straně / Zrušit",
+               tlacitka == ["Zachovat na obou stranách", "Jen na jedné straně", "Zrušit"], tlacitka)
             page.click("#app-confirm-save")
             page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
             s4 = strany_db()
@@ -454,13 +454,13 @@ def main():
               v.dispatch(v.state.tr.insert(v.state.doc.content.size, N.tvar.create({ x: 145, y: 80, w: 20, h: 6, barva: '#00ff00' }))); })()""")
             page.click('[data-prikaz="ulozit"]')
             page.wait_for_selector("#app-confirm-overlay", state="visible")
-            page.click("#app-confirm-ok")       # Oříznout
+            page.click("#app-confirm-ok")       # Jen na jedné straně
             page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
             s4 = strany_db()
             with A.app.app_context():
                 xs = [[n["attrs"]["x"] for n in json.loads(A.db.session.get(A.NavrzenaStrana, s4[i][1]).zdroj)["obsah"]["content"]
                        if n["type"] == "tvar"] for i in (1, 2)]
-            ok("Oříznout: náplasti přes hřbet zůstanou jen na straně podle středu (obě vpravo)", xs == [[], [-8, -3]], xs)
+            ok("Jen na jedné straně: náplasti přes hřbet zůstanou jen na straně podle středu (obě vpravo)", xs == [[], [-8, -3]], xs)
             ok("a po uložení není nic rozdělané", page.is_hidden("#neulozene-jinde") and not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('navrh-koncept:'))"))
 
             # Rozdělané obě strany: přežijí přelistování a odchod je vyjmenuje.
@@ -754,6 +754,38 @@ def main():
                page.get_attribute("#app-confirm-overlay", "aria-hidden") != "false")
             with A.app.app_context():
                 ok("a strana píseň nemá", A.db.session.get(A.Strana, druha_id).pisne == [])
+            # Změněná jen píseň a odchod: okno jmenuje číslo strany (dřív „na stranách .“).
+            page.click('[data-zalozka="pisen"]')
+            page.click("#pisen-pridat")
+            page.fill('#pisne-strany input[data-pisen="nazev"]', "Jen píseň")
+            page.click("#zpet-do-zpevniku")
+            page.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]')
+            zprava = page.inner_text("#app-confirm-message")
+            ok("odchod se změnou jen v písni: okno jmenuje stranu", zprava.startswith("Strana ") and "neuložené změny" in zprava, zprava)
+            page.click("#app-confirm-cancel")
+            page.click('#pisne-strany .pisen-odebrat')
+            # Třetí strana: „Pro tento zpěvník se už neptat“ - další strany zpěvníku se neptají.
+            page.goto(base + f"/editor-strany/nova?zpevnik={ZPEVNIK}&za={druha_id}")
+            editor_stran(page)
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            page.evaluate("navrhStrany.nahradTextem('Ilustrace', 'x', 'y')")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]')
+            ok("dotaz na píseň nabízí „Pro tento zpěvník se už neptat“",
+               page.is_visible("#app-confirm-pamatovat") and "už neptat" in page.inner_text("#app-confirm-pamatovat"))
+            page.check("#app-confirm-pamatovat input")
+            page.click("#app-confirm-ok")
+            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=20000)
+            treti_id = int(page.url.rsplit('/', 1)[1])
+            page.goto(base + f"/editor-strany/nova?zpevnik={ZPEVNIK}&za={treti_id}")
+            editor_stran(page)
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            page.evaluate("navrhStrany.nahradTextem('Poznámky', 'x', 'y')")
+            page.click('[data-prikaz="ulozit"]')
+            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            ok("po zaškrtnutí se jiná strana téhož zpěvníku na píseň neptá",
+               page.get_attribute("#app-confirm-overlay", "aria-hidden") != "false", page.inner_text("#app-confirm-message"))
+            ok("zaškrtávátko se v dalších oknech neukazuje", page.is_hidden("#app-confirm-pamatovat"))
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
             page.close()
 

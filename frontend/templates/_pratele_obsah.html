@@ -3,7 +3,7 @@
    je vidět, co spolu kdo sdílí a kolik má místa. #}
   <div class="karta">
   <h2>Přidat přítele</h2>
-  <p>Druhý uživatel dostane žádost a přátelé budete, až ji potvrdí.</p>
+  <p>Druhý uživatel dostane žádost; přátelství začne platit, až ji potvrdí.</p>
   <div class="profil-radek">
     <input type="text" id="pritel-email" inputmode="email" autocomplete="email"
            placeholder="e-mail, např. petr@example.com">
@@ -80,7 +80,7 @@
 
 {% if navrhy %}
 <div class="karta">
-  <h2>Možná znáte</h2>
+  <h2>Možní přátelé</h2>
   <p>S těmito uživateli už je sdílený zpěvník nebo poslaná pozvánka.</p>
   {% for u in navrhy %}
     <div class="clovek" data-uzivatel="{{ u.id }}">

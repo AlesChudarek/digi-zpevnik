@@ -190,7 +190,7 @@ def main():
     zkontroluj([p["id"] for p in u3.get("/api/pratele").get_json()["pratele"]] == [5],
                "odebrání přítele")
     html = u3.get("/okno/pratele").get_data(as_text=True)
-    zkontroluj("Možná znáte" in html and 'data-uzivatel="4"' in html,
+    zkontroluj("Možní přátelé" in html and 'data-uzivatel="4"' in html,
                "kdo se mnou sdílí zpěvník, je v návrzích")
     r = u3.post("/api/pratele", json={"id": 4})
     zkontroluj(r.status_code == 200, "z návrhu jde poslat žádost", r.get_json())

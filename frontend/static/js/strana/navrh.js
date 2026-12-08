@@ -1306,7 +1306,8 @@ const jineKoncepty = () => (KONTEXT ? koncepty().filter((k) => k.klic !== klicKo
 // Rozdělané strany tady na plátně (upravovaná, ve dvojstraně i protější).
 const rozdelaneZde = () => {
   if (!KONTEXT) return [];
-  const out = neulozenoStrana(KONTEXT.lp) ? [{ cislo: KONTEXT.cislo }] : [];
+  // Změněná jen píseň v panelu je taky neuložená změna téhle strany.
+  const out = neulozenoStrana(KONTEXT.lp) || pisneZmenene() ? [{ cislo: KONTEXT.cislo }] : [];
   if (spoj && neulozenoStrana(spoj.druha.lp)) out.push({ cislo: spoj.druha.cislo });
   return out.sort((a, b) => a.cislo - b.cislo);
 };
@@ -1424,20 +1425,12 @@ async function ulozKoncepty(seznam) {
 // straně podle středu. Vrací false, když autor uložení zrušil.
 async function potvrdPresahy() {
   if (!spoj) return true;
-  let prvku = 0, textu = 0;
-  view.state.doc.forEach((n) => {
-    if (!prekracujeHrbet(n)) return;
-    prvku += 1;
-    if (n.type === N.ramecek) textu += 1;
-  });
+  let prvku = 0;
+  view.state.doc.forEach((n) => { if (prekracujeHrbet(n)) prvku += 1; });
   if (!prvku) return true;
-  const text = textu
-    ? ' Text přes hřbet se vytiskne přes obě strany, obsahem zpěvníku (hledání, číslování slok) zůstane jen na straně, kde má rámeček střed.'
-    : '';
   const volba = await window.showUnsavedConfirm(
-    `Přes hřbet dvojstrany přesahují prvky (${prvku}). Můžou zůstat na obou stranách (každá strana ukáže svou `
-    + `část), nebo se oříznout - pak zůstanou jen na straně, kde mají střed.${text}`,
-    { save: 'Zachovat na obou stranách', discard: 'Oříznout', discardStyl: 'neutralni' });
+    `Přes hřbet dvojstrany přesahují prvky (${prvku}). Zachovat je na obou stranách, nebo jen na té, kde je jich větší část?`,
+    { save: 'Zachovat na obou stranách', discard: 'Jen na jedné straně', discardStyl: 'neutralni' });
   if (volba === 'cancel') return false;
   orezatPresahy = volba === 'discard';
   return true;
@@ -1541,7 +1534,8 @@ async function ulozPisne() {
 }
 
 // Strana bez písně: před uložením se zeptat, jestli ji nepřidat (jednou za stranu
-// v záložce prohlížeče - strany jako Úvod nebo Obsah píseň mít nemají).
+// v záložce prohlížeče - strany jako Úvod nebo Obsah píseň mít nemají; se zaškrtnutým
+// „už se neptat“ pro celý zpěvník natrvalo, window.neptatSe).
 const KLIC_BEZ_PISNE = 'navrh-bez-pisne';
 // '*' v seznamu: neptat se u žádné strany (testy, které o písních nejsou).
 function bezPisneOdsouhlaseno() {
@@ -1554,25 +1548,25 @@ function odsouhlasBezPisne() {
   } catch (_) { /* jen pohodlí */ }
 }
 async function potvrdBezPisne() {
-  if (!KONTEXT || UKAZKA || maPisen() || bezPisneOdsouhlaseno()) return true;
-  const volba = await window.showUnsavedConfirm('Na straně není píseň - nebude v obsahu zpěvníku ani v hledání.',
-    { save: 'Přidat píseň', discard: 'Uložit bez písně', discardStyl: 'neutralni' });
+  if (!KONTEXT || UKAZKA || maPisen() || bezPisneOdsouhlaseno() || window.neptatSe.plati(KONTEXT.zpevnik, 'bez-pisne')) return true;
+  const volby = { save: 'Přidat píseň', discard: 'Uložit bez písně', discardStyl: 'neutralni',
+    zapamatovat: 'Pro tento zpěvník se už neptat' };
+  const volba = await window.showUnsavedConfirm('Na straně není píseň - nebude v obsahu zpěvníku ani v hledání.', volby);
   if (volba === 'cancel') return false;
   if (volba === 'save') { prepniPanel(true); prepniZalozku('pisen'); pridejPisen(); return false; }
   odsouhlasBezPisne();
+  if (volby.zapamatovano) window.neptatSe.uloz(KONTEXT.zpevnik, 'bez-pisne');
   return true;
 }
 
 // Cizí zpěvník (admin, společné úpravy): před prvním uložením upozornit, že se změna
 // projeví i vlastníkovi a dalším - stejně jako editor zpěvníku. Ptá se jednou za
-// otevření editoru (ukládá se i při listování a dvojstraně - ptát se pokaždé by zdržovalo).
+// otevření editoru (ukládá se i při listování a dvojstraně - ptát se pokaždé by zdržovalo),
+// se zaškrtnutým „už se neptat“ pro tento zpěvník vůbec (dashboard_base).
 let ciziPotvrzeno = false;
 async function potvrdCizi() {
-  if (!KONTEXT.cizi || ciziPotvrzeno) return true;
-  const zprava = `Zpěvník patří uživateli ${KONTEXT.vlastnik}`
-    + (KONTEXT.clenu ? ` a upravují ho společně další (${KONTEXT.clenu})` : '')
-    + '. Změna se projeví u nich.';
-  ciziPotvrzeno = await window.showConfirm(zprava, 'Uložit cizí zpěvník');
+  if (ciziPotvrzeno) return true;
+  ciziPotvrzeno = await window.potvrdCiziZpevnik(KONTEXT, KONTEXT.zpevnik);
   return ciziPotvrzeno;
 }
 
@@ -1592,11 +1586,15 @@ async function ulozitStranuTed(vse) {
   let povedlo = false;
   try {
     if (neulozenoStrana(KONTEXT.lp) || (spoj && neulozenoStrana(spoj.druha.lp)) || !KONTEXT.strana) await ulozAktualni();
-    if (pisneZmenene()) await ulozPisne();
+    if (pisneZmenene()) {
+      try { await ulozPisne(); } catch (chyba) { chyba.jenPisen = true; throw chyba; }
+    }
     if (vse) await ulozKoncepty(jineKoncepty());
     povedlo = true;
   } catch (chyba) {
-    window.oznam(String(chyba.message || chyba), { nadpis: 'Strana se neuložila', druh: 'chyba' });
+    // Píseň se ukládá až po straně: když selže jen ona, strana už uložená je.
+    window.oznam(chyba.jenPisen ? `Strana je uložená, píseň ne: ${chyba.message || chyba}` : String(chyba.message || chyba),
+      { nadpis: chyba.jenPisen ? 'Píseň se neuložila' : 'Strana se neuložila', druh: 'chyba' });
   } finally {
     ulozitSe = false;
     obnovListovani();

@@ -259,7 +259,7 @@ def main():
         m = re.search(r'<script type="application/json" id="kontext-strany">(.*?)</script>', html, re.S)
         return json.loads(m.group(1)) if m else None
     with A.app.app_context():
-        vlastnik_ciziho = A.db.session.get(A.User, 4).email
+        vlastnik_ciziho = A.jmeno_uzivatele(A.db.session.get(A.User, 4))
     k = kontext(admin, f"/editor-strany/{cizi_strana}")
     ok("admin v editoru stran cizího zpěvníku: editor ví, že je cizí a čí (upozorní před uložením)",
        k and k["cizi"] and k["vlastnik"] == vlastnik_ciziho and k["clenu"] == 0, k and {x: k[x] for x in ("cizi", "vlastnik", "clenu")})

@@ -1418,19 +1418,14 @@ function openCreateModal() {
     // Po úspěchu nechá tlačítka ve stavu „ukládá se“ - vždycky následuje odchod ze stránky.
     async function ulozZpevnik() {
       if (nbCreateBtn.dataset.loading === '1') return null;
-      const popisek = EditorStran.nahrava() ? 'Nahrávám strany…' : 'Ukládám…';
+      const popisek = EditorStran.nahrava() ? 'Nahrávají se strany…' : 'Ukládá se…';
       toggleButtonLoading(nbCreateBtn, null, true, popisek);
       toggleButtonLoading(nbSaveTopBtn, nbSaveTopSpinner, true, popisek);
       let resetLoading = true;
       try {
         // Admin ukládá cizí zpěvník: změnu uvidí vlastník a ti, kdo ho upravují společně.
         const info = window.__editMode ? window.__editInfo : null;
-        if (info && info.cizi) {
-          const zprava = `Zpěvník patří uživateli ${info.vlastnik}`
-            + (info.clenu ? ` a upravují ho společně další (${info.clenu})` : '')
-            + '. Změna se projeví u nich.';
-          if (!(await window.showConfirm(zprava, 'Uložit cizí zpěvník'))) return null;
-        }
+        if (info && !(await window.potvrdCiziZpevnik(info, window.__editBookId))) return null;
         const pripraveno = await EditorStran.pripravKUlozeni();
         if (!pripraveno.ok) {
           oznam(pripraveno.chyba + ' Chybějící údaje jsou u stran vyznačené červeně.',
@@ -1485,6 +1480,8 @@ function openCreateModal() {
             const strany = data.zpevnik.strany;
             if (strany.length) za = strany[strany.length - 1].id;
           } catch (_) { /* nová strana pak na začátek */ }
+          // Zpět z editoru stran do výběru stran nového zpěvníku, jako u strany otevřené z výběru.
+          try { sessionStorage.setItem('navrh-zpet', '/editor-strany?zpevnik=' + encodeURIComponent(id)); } catch (_) { /* jen pohodlí */ }
           window.location.href = `/editor-strany/nova?zpevnik=${encodeURIComponent(id)}&za=${za}`;
           return;
         }
@@ -1617,6 +1614,8 @@ function openCreateModal() {
     }
     shareModal?.querySelectorAll('input[name="share-druh"]').forEach(r => r.addEventListener('change', obnovTlacitkoSdileni));
     shareEmailInput?.addEventListener('input', obnovTlacitkoSdileni);
+    // Hláška o minulém odeslání při psaní další adresy jen mate - pryč s ní.
+    shareEmailInput?.addEventListener('input', () => setShareFeedback('', null));
 
     // Kdo zpěvník upravuje společně a komu čeká pozvánka. Vlastník může členovi
     // společné úpravy ukončit - ten dostane kopii a upozornění.
@@ -1697,10 +1696,30 @@ function openCreateModal() {
           });
         }
         if (data.pozvani.length) {
-          const cekaji = document.createElement('div');
-          cekaji.className = 'share-clen';
-          cekaji.textContent = 'Čeká na odpověď: ' + data.pozvani.map(p => `${p.jmeno} (${p.druh === 'kopie' ? 'kopie' : 'společné úpravy'})`).join(', ');
-          box.appendChild(cekaji);
+          const nadpis = document.createElement('strong');
+          nadpis.textContent = 'Čeká na odpověď:';
+          box.appendChild(nadpis);
+          data.pozvani.forEach(p => {
+            const radek = document.createElement('div');
+            radek.className = 'share-clen';
+            const jmeno = document.createElement('span');
+            jmeno.textContent = `${p.jmeno} (${p.druh === 'kopie' ? 'kopie' : 'společné úpravy'})`;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn';
+            b.textContent = 'Zrušit pozvánku';
+            b.addEventListener('click', async () => {
+              try {
+                const res = await fetch(`/api/zpevnik/${encodeURIComponent(id)}/pozvanky/${p.id}/zrusit`, { method: 'POST' });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.ok) setShareFeedback(d.error || 'Pozvánku se nepodařilo zrušit.', 'error');
+                else setShareFeedback(`Pozvánka pro ${p.jmeno} je zrušená.`, 'success');
+              } catch (_) { setShareFeedback('Server neodpověděl. Příčinou bývá výpadek připojení.', 'error'); }
+              nactiCleny(id);
+            });
+            radek.append(jmeno, b);
+            box.appendChild(radek);
+          });
         }
         box.hidden = false;
       } catch (_) { /* seznam je jen informace navíc */ }
@@ -1834,7 +1853,9 @@ function openCreateModal() {
           nabidka.querySelector('.akce-polozka')?.focus();
         }
       });
-      nabidka.addEventListener('click', (e) => { if (e.target.closest('.akce-polozka')) zavriNabidky(); });
+      // Při zachytávání, ne až při probublání: Sdílet si událost zastaví (stopPropagation)
+      // a nabídka pak zůstávala otevřená pod oknem.
+      nabidka.addEventListener('click', (e) => { if (e.target.closest('.akce-polozka')) zavriNabidky(); }, true);
     });
     // Klik kamkoli do řádku s názvem, i na název samotný, otevře nabídku - šipka je malá
     // a klik vedle na text vedl do čtečky (Aleš 18. 11.). Do čtečky vede obálka.

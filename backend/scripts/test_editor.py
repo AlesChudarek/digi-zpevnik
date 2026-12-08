@@ -363,6 +363,7 @@ def main():
     u5 = klient(5)
     with A.app.app_context():
         EMAIL4 = A.db.session.get(A.User, 4).email
+        JMENO4 = A.jmeno_uzivatele(A.db.session.get(A.User, 4))
     _, v = nahraj(u3, "teal")
     kod, telo = uloz(u3, nazev="Originál", front_outer=(png("pink"), "obalka.png"), strany=[
         {"typ": "pisen", "image_id": v["image_id"], "pisne": [{"nazev": "Vlastní píseň", "autor": "Já"}]},
@@ -526,6 +527,30 @@ def main():
     r = u3.get(f"/api/zpevnik/{spolecny}/clenove").get_json()
     zkontroluj(r["jsem_vlastnik"] and [c["email"] for c in r["clenove"]] == [EMAIL4],
                "vlastník vidí seznam členů", r)
+    # Čekající pozvánka jde vzít zpět: vlastník a ten, kdo ji poslal; nikdo jiný.
+    with A.app.app_context():
+        EMAIL5 = A.db.session.get(A.User, 5).email
+    u4.post(f"/api/my-songbooks/{spolecny}/share", json={"email": EMAIL5, "druh": "kopie"})
+    r = u4.get(f"/api/zpevnik/{spolecny}/clenove").get_json()
+    zkontroluj([p["email"] for p in r["pozvani"]] == [EMAIL5],
+               "člen vidí čekající pozvánku, kterou sám poslal", r["pozvani"])
+    pid = r["pozvani"][0]["id"]
+    u3.post(f"/api/my-songbooks/{spolecny}/share", json={"email": EMAIL5, "druh": "spolecny"})
+    r = u4.get(f"/api/zpevnik/{spolecny}/clenove").get_json()
+    zkontroluj(len(r["pozvani"]) == 1, "pozvánku vlastníka člen nevidí", r["pozvani"])
+    with A.app.app_context():
+        pid_vlastnika = A.Pozvanka.query.filter_by(songbook_id=spolecny, druh="spolecny", komu_id=5).first().id
+    r = u4.post(f"/api/zpevnik/{spolecny}/pozvanky/{pid_vlastnika}/zrusit")
+    zkontroluj(r.status_code == 403, "cizí pozvánku člen zrušit nesmí", r.status_code)
+    r = u4.post(f"/api/zpevnik/{spolecny}/pozvanky/{pid}/zrusit")
+    r2 = u3.post(f"/api/zpevnik/{spolecny}/pozvanky/{pid_vlastnika}/zrusit")
+    with A.app.app_context():
+        zbyva = A.Pozvanka.query.filter_by(songbook_id=spolecny).count()
+    zkontroluj(r.status_code == 200 and r2.status_code == 200 and zbyva == 0,
+               "odesílatel i vlastník svou pozvánku zruší", (r.status_code, r2.status_code, zbyva))
+    r = u3.post(f"/api/zpevnik/{spolecny}/pozvanky/{pid}/zrusit")
+    zkontroluj(r.status_code == 404 and "nečeká" in r.get_json()["error"],
+               "už zrušenou pozvánku znovu zrušit nejde", r.status_code)
     r = u3.post(f"/api/zpevnik/{spolecny}/clenove/4/odebrat")
     nove = sorted(set(knihy(4)) - set(pred_knihy))
     oz = oznameni(4)
@@ -580,7 +605,7 @@ def main():
 
     print("\n── admin a cizí zpěvník ──")
     z = admin.get(f"/api/zpevnik/{kopie}").get_json()["zpevnik"]
-    zkontroluj(z["cizi"] and z["vlastnik"] == EMAIL4,
+    zkontroluj(z["cizi"] and z["vlastnik"] == JMENO4,
                "editor ví, že admin upravuje cizí zpěvník a čí", (z["cizi"], z["vlastnik"]))
     z = u4.get(f"/api/zpevnik/{kopie}").get_json()["zpevnik"]
     zkontroluj(not z["cizi"], "vlastníkovi se nic nehlásí")

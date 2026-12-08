@@ -1398,5 +1398,39 @@ kdo maže.
               (Aleš 8. 12.); podklad (sken) = obyčejný zamčený obrázek - teď s ním po
               Alt+kliku nejde nic dělat. Zamčený textový rámeček propadat nemá (Aleš 8. 12.: text jde psát dál)
 
+      - **Druhý test Claudem v Chromu (8. 12., část běžela na starém serveru)** - roztříděno:
+        - [X] odchod s jen změněnou písní: „Neuložené změny jsou na stranách .“ (prázdný seznam)
+        - [X] selže jen uložení písně → hláška „Strana se neuložila“, i když strana uložená je
+        - [X] zbytky tykání/vykání: „Vyber zpěvník“ (Hledat, čtečka), „přátelé budete“,
+              „Možná znáte“, „nemáte“ (smazání účtu), „Nahrávám/Ukládám“, „Připravuji soubor“
+        - [X] Hledat: štítky „(shared)/(private)“ anglicky
+        - [X] Hledat: po Zpět z písně zůstane hledaný text v poli, ale filtr neplatí
+        - [X] Stáhnout → vlastní rozsah: vypnuté „Připravit“ vypadá jako zapnuté
+        - [X] odkaz zpět ze strany založené přes Nový zpěvník… vede do Mých zpěvníků, ne do výběru
+        - [X] kontrola rozsahu stran v okně Stáhnout vracela 400 (červené řádky v logu) → 200
+        - [X] dialog s přesahy mimo stranu je zbytečně dlouhý - stačí říct, že se prvek zachová
+              na obou stranách, nebo jen na té, kde je ho víc (Aleš, ruční poznámka)
+        - [X] varování „cizí zpěvník“ se ptá znovu po každém přechodu na jinou stranu → Aleš:
+              zaškrtávátko „Pro tento zpěvník se už neptat“ (i u dotazu na píseň; localStorage);
+              v textu přezdívka místo e-mailu a „1 další spoluautor“ místo „další (1)“
+        - [X] Stáhnout → chyba rozsahu: červeně u pole Strany, velké písmeno, všechny chyby naráz
+              (+ „Zpěvník končí stranou N“ u čísel za koncem)
+        - [X] sdílení: zrušit čekající pozvánku (vlastník a odesílatel; odebrat spoluautora už
+              šlo - Ukončit společné úpravy); hláška zmizí při psaní; menu karty se zavře
+        - [-] Moje zpěvníky: název na kartě vycentrovaný - není chyba, krátký název je na
+              středu záměrně, dlouhý vyplní šířku (Aleš správně: jde o délku, ne o obálku)
+        - [ ] nápad: barevná obálka bez obrázku by mohla nést název zpěvníku
+        - [ ] lišta: aktuální stránka zvýrazněná není („Naše zpěvníky“ jsou zvýrazněné záměrně
+              jako důležité, Aleš 8. 12.)
+        - [X] Hledat: tlačítka Přidat/Odebrat mají pro čtečku název písně (popisek „Přidat“
+              a zaškrtávátka s textem tam už byly - Claude se tu spletl)
+        - [ ] Hledat: po přidání písně do zpěvníku žádné potvrzení a smaže se hledaný text
+        - [-] akord na prvním řádku pod modrou lištou rámečku: změřeno 1 px při 62 % - nechat
+        - [X] pruh „Začít ze šablony“ zakrýval lištu vybraného rámečku → přilepený k hornímu
+              kraji plochy a nižší (dole by zakrýval číslo strany)
+        - [ ] nápad: ve stavovém řádku editoru stran napovědět Alt+klik nad zamčeným prvkem
+        - [-] přidání přítele i pozvánka prozradí, jestli e-mail má účet - Aleš: nechat (8. 12.)
+        - ověřeno, není chyba (starý server): Přidat píseň padá / panel Píseň chybí / POST
+          …/pisne 404; „Můj zpěvník (kopie)“ dvakrát; „Klikni nebo přetáhni“ v okně zpěvníku
+
 ## Rucne pridane - pokud tohle cte llm, prepis todo pod timto nadpisem do spravne kategorie
-popis pri pokusu ulozeni s presahy mimo stranku je zbytecne dlouhy. jen zminit ze se bud zachovaji na obou stranach nebo jen na jedne s vetsinou.

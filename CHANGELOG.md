@@ -12,6 +12,20 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.7.0 · 8. 12. 2026
+
+Méně opakovaných dotazů a pozvánky jde vzít zpět.
+
+- Dotaz na stranu bez písně a upozornění na cizí zpěvník mají volbu „Pro tento zpěvník
+  se už neptat“.
+- Čekající pozvánku ke sdílení jde zrušit - třeba při překlepu v adrese.
+- Stažení zpěvníku: chybný rozsah stran se ukáže červeně u pole, všechny chyby naráz,
+  a okno řekne, kde zpěvník končí.
+- Kratší dotaz u prvků přes hřbet dvojstrany.
+- Opravy: odchod z editoru stran se změnou jen v písni, štítky v hledání česky, hledání
+  po návratu zpět, zbylé osobní texty, pruh šablon už nezakrývá vybraný rámeček,
+  nabídka zpěvníku se při Sdílet zavře.
+
 ## 3.6.0 · 8. 12. 2026
 
 Píseň na straně přímo z editoru stran.

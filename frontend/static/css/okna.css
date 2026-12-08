@@ -130,6 +130,10 @@ html.theme-dark .okno.okno-varovani .okno-nadpis { color: #f0c46b; }
 /* Potvrzovací okno (dashboard_base). Je vždycky ta poslední otázka, takže leží nad vším -
    nad oknem sdílení (4050), importu (4500), zvětšeným náhledem (5000) i okny účtu (5000). */
 #app-confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 6000; }
+/* Zaškrtávátko „už se neptat“ pod textem otázky (volby.zapamatovat). */
+#app-confirm-overlay .zapamatovat { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; cursor: pointer; }
+#app-confirm-overlay .zapamatovat[hidden] { display: none; }
+#app-confirm-overlay .zapamatovat input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand-dark, #1b5e20); }
 
 /* Okno „Upravit stranu“ (static/js/vyber-strany.js): zpěvník a jeho strana pro editor
    stran. Širší než ostatní okna - strany jsou mřížka náhledů. Předpona vs-, ať se třídy

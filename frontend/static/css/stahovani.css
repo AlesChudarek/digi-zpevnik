@@ -96,6 +96,7 @@
   background: var(--brand-dark, #2f7d4f); color: #fff;
   padding: 10px 24px; font-size: 15px; font-weight: 600;
 }
+.stahovani-tlacitka button:disabled { opacity: 0.45; cursor: default; }
 @media (hover: hover) { .stahovani-tlacitka button.hlavni:hover {
   background: var(--brand-dark, #2f7d4f); color: #fff; filter: brightness(1.25);
 } }
@@ -192,6 +193,14 @@
 .stahovani-seznam:focus, .stahovani-text:focus {
   outline: 2px solid var(--brand-strong, #2f7d4f); outline-offset: 1px;
 }
+/* Chybný zápis stran: pole červeně a chyba hned pod ním. */
+.stahovani-text.chybne { border-color: var(--panel-error, #b3261e); }
+.stahovani-text.chybne:focus { outline-color: var(--panel-error, #b3261e); }
+.stahovani-chyba-pole {
+  flex: 1 1 100%; margin: 4px 0 0; font-size: 12px; line-height: 1.4;
+  color: var(--panel-error, #b3261e);
+}
+.stahovani-chyba-pole[hidden] { display: none; }
 
 .stahovani-souhrn {
   margin: 4px 0 0; font-size: 12px; color: var(--panel-muted, #666); min-height: 16px;

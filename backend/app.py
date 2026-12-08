@@ -2511,7 +2511,7 @@ def manage_public_songbooks():
     the only difference is which books are listed and where images are stored.
     """
     if not is_admin(current_user):
-        flash("Na správu veřejných zpěvníků nemáš právo.", "error")
+        flash("Na správu veřejných zpěvníků chybí oprávnění.", "error")
         return redirect(url_for('public_songbooks'))
     books = db.session.execute(
         db.select(Songbook).where(Songbook.is_public == 1).order_by(Songbook.id)
@@ -2724,12 +2724,33 @@ def clenove_zpevniku(songbook_id):
                User.query.join(UserSongbookAccess, UserSongbookAccess.user_id == User.id)
                .filter(UserSongbookAccess.songbook_id == sb.id).order_by(User.email)]
     vlastnik = db.session.get(User, sb.owner_id) if sb.owner_id else None
-    pozvani = [{'email': p.komu.email if p.komu else '', 'jmeno': jmeno_uzivatele(p.komu),
+    # Vlastník vidí všechny čekající pozvánky, ostatní jen ty svoje (kopie, které poslali).
+    # Kdo pozvánku vidí, ten ji může i zrušit (zrus_pozvanku).
+    pozvanky = Pozvanka.query.filter_by(songbook_id=sb.id)
+    if sb.owner_id != current_user.id:
+        pozvanky = pozvanky.filter_by(od_id=current_user.id)
+    pozvani = [{'id': p.id, 'email': p.komu.email if p.komu else '', 'jmeno': jmeno_uzivatele(p.komu),
                 'druh': p.druh}
-               for p in Pozvanka.query.filter_by(songbook_id=sb.id)] if sb.owner_id == current_user.id else []
+               for p in pozvanky.order_by(Pozvanka.vytvoreno)]
     return jsonify({'ok': True, 'vlastnik': uzivatel_info(vlastnik) if vlastnik else None,
                     'jsem_vlastnik': sb.owner_id == current_user.id,
                     'clenove': clenove, 'pozvani': pozvani})
+
+
+@app.route('/api/zpevnik/<songbook_id>/pozvanky/<int:pozvanka_id>/zrusit', methods=['POST'])
+@login_required
+def zrus_pozvanku(songbook_id, pozvanka_id):
+    """Vzít zpět čekající pozvánku (překlep v adrese, rozmyšlení). Smí vlastník zpěvníku
+    a ten, kdo ji poslal. Už vyřízená pozvánka tu není - pak není co rušit."""
+    p = db.session.get(Pozvanka, pozvanka_id)
+    sb = db.session.get(Songbook, songbook_id)
+    if p is None or sb is None or p.songbook_id != sb.id:
+        return jsonify({'ok': False, 'error': 'Pozvánka už nečeká - mezitím ji příjemce vyřídil.'}), 404
+    if current_user.id not in (sb.owner_id, p.od_id):
+        return jsonify({'ok': False, 'error': 'Pozvánku ruší jen vlastník zpěvníku nebo ten, kdo ji poslal.'}), 403
+    db.session.delete(p)
+    db.session.commit()
+    return jsonify({'ok': True})
 
 
 @app.route('/api/zpevnik/<songbook_id>/clenove/<int:user_id>/odebrat', methods=['POST'])
@@ -2978,7 +2999,7 @@ def _cizi_zpevnik(sb):
     vlastnik = db.session.get(User, sb.owner_id) if sb.owner_id else None
     return {
         'cizi': bool(vlastnik and vlastnik.id != current_user.id and not sb.is_public),
-        'vlastnik': vlastnik.email if vlastnik else None,
+        'vlastnik': jmeno_uzivatele(vlastnik) if vlastnik else None,
         'clenu': UserSongbookAccess.query.filter_by(songbook_id=sb.id).count(),
     }
 
@@ -5114,30 +5135,32 @@ def useky_rozsahu(zapis):
     Úseky se drží místo množiny čísel právě kvůli otevřenému konci - ten se na čísla
     dá rozepsat teprve u konkrétního zpěvníku, kde se ví, kde končí.
     """
-    useky = []
+    useky, chyby = [], []
+    # Všechny chyby naráz, ne jen první - jinak se druhá ukáže až po opravě první.
     for kus in str(zapis).replace(';', ',').replace('–', '-').split(','):
         kus = kus.strip()
         if not kus:
             continue
         casti = [c.strip() for c in kus.split('-')]
-        if len(casti) > 2:
-            raise ReceptChyba(f"„{kus}“ není číslo strany ani rozsah")
-        if not casti[0].isdigit():
-            raise ReceptChyba(f"„{kus}“ není číslo strany ani rozsah")
+        if len(casti) > 2 or not casti[0].isdigit() or (len(casti) == 2 and casti[1] and not casti[1].isdigit()):
+            chyby.append(f"„{kus}“ není číslo strany ani rozsah")
+            continue
         od = int(casti[0])
         if len(casti) == 1:
             do = od
         elif casti[1] == '':
             do = None            # „50-“ = od padesáté dál
-        elif casti[1].isdigit():
-            do = int(casti[1])
         else:
-            raise ReceptChyba(f"„{kus}“ není číslo strany ani rozsah")
+            do = int(casti[1])
         if od < 1 or od > 99999 or (do is not None and (do < 1 or do > 99999)):
-            raise ReceptChyba("čísla stran musí být od 1 výš")
+            chyby.append(f"„{kus}“: čísla stran začínají od 1")
+            continue
         if do is not None and do < od:
-            raise ReceptChyba(f"rozsah „{kus}“ je pozpátku")
+            chyby.append(f"rozsah „{kus}“ je pozpátku")
+            continue
         useky.append((od, do))
+    if chyby:
+        raise ReceptChyba('. '.join(c[0].upper() + c[1:] for c in chyby) + '.')
 
     useky.sort(key=lambda u: (u[0], u[1] is None, u[1] or 0))
     slepene = []
@@ -6293,7 +6316,9 @@ def songbook_export_hotove(book_id):
         try:
             recept = recept_z_parametru(request.args)
         except ReceptChyba as chyba:
-            return jsonify({'error': str(chyba)}), 400
+            # Okno se ptá při psaní, takže rozepsaný rozsah („3-“, „abc“) je běžná
+            # odpověď, ne chyba požadavku - 200, ať se v logu neplete s pády.
+            return jsonify({'error': str(chyba)})
         sekvence = build_songbook_export_sequence(songbook, recept)
         odpoved = {'hotovo': False, 'stran': len(sekvence)}
         # Souhrn písní vždycky, ne jen u rozsahu: „co v tom vlastně bude“ zajímá
@@ -6305,6 +6330,13 @@ def songbook_export_hotove(book_id):
         odpoved['pisne'] = souhrn['pisne']
         odpoved['bez_pisne'] = souhrn['bez_pisne']
         odpoved['obalek'] = sum(1 for p in sekvence if p['kind'] == 'cover')
+        if recept['strany']:
+            # Čísla za koncem zpěvníku se tiše vynechají - říct, kde zpěvník končí.
+            vsechna = [p.get('page_number') for p in build_songbook_export_sequence(songbook, None)
+                       if p['kind'] == 'content' and p.get('page_number')]
+            posledni = max(vsechna) if vsechna else 0
+            if any(od > posledni or (do or 0) > posledni for od, do in useky_rozsahu(recept['strany'])):
+                odpoved['posledni'] = posledni
         if recept['brozura']:
             # Listy papíru, ne strany: na tisk je to to číslo, které člověk potřebuje.
             odpoved['listu'] = (len(sekvence) + 3) // 4 * 2

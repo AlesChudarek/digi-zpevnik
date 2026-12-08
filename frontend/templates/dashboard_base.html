@@ -692,6 +692,17 @@
     //   oznam(text, { nadpis, druh })   druh: 'chyba' (výchozí), 'varovani', 'info'
     // Chyba a varování mají barevný pruh a znak u nadpisu - jinak okno vypadalo
     // stejně jako běžné potvrzení a dalo se snadno přehlédnout, že se něco nepovedlo.
+    // volby.zapamatovat: popisek zaškrtávátka pod textem (třeba „Pro tento zpěvník se už
+    // neptat“); po zavření je jeho stav ve volby.zapamatovano.
+    function zapamatovani(volby) {
+      const el = document.getElementById('app-confirm-pamatovat');
+      if (!el) return () => {};
+      const pole = el.querySelector('input');
+      el.hidden = !(volby && volby.zapamatovat);
+      pole.checked = false;
+      if (!el.hidden) el.querySelector('span').textContent = volby.zapamatovat;
+      return () => { if (volby) volby.zapamatovano = !el.hidden && pole.checked; el.hidden = true; };
+    }
     const VYCHOZI_NADPIS = { chyba: 'Nepovedlo se', varovani: 'Pozor', info: 'Upozornění' };
     // Potvrzovací okno pro celý web (dřív čtyři kopie: Moje zpěvníky, čtečka, hledání,
     // okno Přátelé). Markup #app-confirm-overlay je na konci <body>.
@@ -716,10 +727,12 @@
         btnCancel.classList.remove('primary', 'nebezpecne');
         btnOk.classList.toggle('nebezpecne', !!(volby && volby.nebezpecne));
         btnOk.classList.toggle('primary', !(volby && volby.nebezpecne));
+        const konecZapamatovani = zapamatovani(volby);
         overlay.style.display = 'flex';
         overlay.setAttribute('aria-hidden', 'false');
 
         const cleanup = () => {
+          konecZapamatovani();
           overlay.style.display = 'none';
           overlay.setAttribute('aria-hidden', 'true');
           btnOk.removeEventListener('click', onOk);
@@ -771,10 +784,12 @@
         const akce = btnOk.parentElement;
         akce.classList.add('svisle');
         akce.append(btnSave, btnOk, btnCancel);
+        const konecZapamatovani = zapamatovani(popisky);
         overlay.style.display = 'flex';
         overlay.setAttribute('aria-hidden', 'false');
 
         const cleanup = () => {
+          konecZapamatovani();
           overlay.style.display = 'none';
           overlay.setAttribute('aria-hidden', 'true');
           btnOk.removeEventListener('click', onDiscard);
@@ -802,6 +817,37 @@
         overlay.addEventListener('click', onOverlay);
         document.addEventListener('keydown', onKey);
       });
+    };
+
+    // Dotazy při ukládání, u kterých bylo zaškrtnuté „Pro tento zpěvník se už neptat“.
+    // Pamatuje si to tento prohlížeč: { "<id zpěvníku>": ["cizi", "bez-pisne"] }.
+    const KLIC_NEPTAT = 'neptat-se';
+    window.neptatSe = {
+      plati(zpevnik, druh) {
+        try { return (JSON.parse(localStorage.getItem(KLIC_NEPTAT) || '{}')[zpevnik] || []).includes(druh); }
+        catch (_) { return false; }
+      },
+      uloz(zpevnik, druh) {
+        try {
+          const vse = JSON.parse(localStorage.getItem(KLIC_NEPTAT) || '{}');
+          vse[zpevnik] = [...new Set([...(vse[zpevnik] || []), druh])];
+          localStorage.setItem(KLIC_NEPTAT, JSON.stringify(vse));
+        } catch (_) { /* jen pohodlí */ }
+      },
+    };
+    // Uložení cizího zpěvníku (admin, společné úpravy) - editor zpěvníku i editor stran.
+    // info: { cizi, vlastnik (přezdívka, jinak e-mail), clenu }.
+    window.potvrdCiziZpevnik = async function (info, zpevnik) {
+      if (!info || !info.cizi || window.neptatSe.plati(zpevnik, 'cizi')) return true;
+      const n = info.clenu || 0;
+      const dalsi = n === 1 ? ' a společně ho upravuje 1 další spoluautor'
+        : n >= 2 && n <= 4 ? ` a společně ho upravují ${n} další spoluautoři`
+        : n ? ` a společně ho upravuje ${n} dalších spoluautorů` : '';
+      const volby = { zapamatovat: 'Pro tento zpěvník se už neptat' };
+      const ok = await window.showConfirm(`Zpěvník patří uživateli ${info.vlastnik}${dalsi}. Změna se projeví u nich.`,
+        'Uložit cizí zpěvník', volby);
+      if (ok && volby.zapamatovano) window.neptatSe.uloz(zpevnik, 'cizi');
+      return ok;
     };
 
     // Kolečko uživatele v JS - totéž, co avatar() v šablonách (app.py). `info` je
@@ -1071,6 +1117,7 @@
   <div class="panel okno">
     <h3>Potvrzení</h3>
     <p id="app-confirm-message">Opravdu provést akci?</p>
+    <label class="zapamatovat" id="app-confirm-pamatovat" hidden><input type="checkbox"> <span></span></label>
     <div class="actions">
       <button class="btn" id="app-confirm-cancel">Zrušit</button>
       <button class="btn primary" id="app-confirm-ok">Pokračovat</button>

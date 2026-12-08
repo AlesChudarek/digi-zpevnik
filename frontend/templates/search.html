@@ -315,12 +315,12 @@
             <td>{{ r.author_name }}</td>
             <td>
               {{ r.songbook_title }}
-              {% if r.book_type %}<span class="book-type">({{ r.book_type }})</span>{% endif %}
+              {% if r.book_type %}<span class="book-type">({{ {"shared": "sdílený", "private": "soukromý"}.get(r.book_type, r.book_type) }})</span>{% endif %}
             </td>
             <td class="center">{{ r.page_number }}</td>
             <td class="icon-cell">
               <span class="s-napovedou{% if guest %} napoveda-duvod{% endif %}" data-napoveda="{% if guest %}Pouze pro přihlášené uživatele{% else %}Přidat do vlastního zpěvníku{% endif %}">
-                <button class="action-btn add {% if guest %}disabled{% endif %}" onclick="event.stopPropagation();" {% if guest %}disabled{% endif %}>
+                <button class="action-btn add {% if guest %}disabled{% endif %}" onclick="event.stopPropagation();" {% if guest %}disabled{% endif %} aria-label="Přidat „{{ r.song_title }}“ do vlastního zpěvníku">
                   <img src="{{ static_bust('img/icons/add_song.svg') }}" alt="Přidat" />
                 </button>
               </span>
@@ -334,7 +334,7 @@
                 </span>
               {% elif r.book_type in ['private', 'shared'] and not guest and r.can_edit %}
                 <span class="s-napovedou" data-napoveda="Odstranit ze zpěvníku">
-                  <button class="action-btn remove" onclick="event.stopPropagation();">
+                  <button class="action-btn remove" onclick="event.stopPropagation();" aria-label="Odebrat „{{ r.song_title }}“ ze zpěvníku {{ r.songbook_title }}">
                     <img src="{{ static_bust('img/icons/remove-song.svg') }}" alt="Odebrat" />
                   </button>
                 </span>
@@ -410,6 +410,9 @@
     [tPublic, tPrivate, tCizi].filter(Boolean).forEach(cb => cb.addEventListener('change', apply));
     // Initial pass to apply any default state
     apply();
+    // Zpět z otevřené písně: prohlížeč vrátí do polí hledaný text až po načtení
+    // (nebo stránku vytáhne z mezipaměti celou), filtr se tedy musí projít znovu.
+    window.addEventListener('pageshow', apply);
   }
 
   // --- Sorting ---
@@ -590,7 +593,7 @@
         // Build a theme-aware picker dialog
         const overlay = document.createElement('div'); overlay.className = 'sb-picker-overlay';
         const panel = document.createElement('div'); panel.className = 'sb-picker-panel';
-        const h = document.createElement('h3'); h.textContent = 'Vyber zpěvník'; panel.appendChild(h);
+        const h = document.createElement('h3'); h.textContent = 'Výběr zpěvníku'; panel.appendChild(h);
         const list = document.createElement('div'); list.className = 'sb-picker-list'; panel.appendChild(list);
 
         // Helper to lighten hex color by mixing with white (pct 0-100)

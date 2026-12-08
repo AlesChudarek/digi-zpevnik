@@ -150,7 +150,8 @@ window.Stahovani = (function () {
               <div class="stahovani-volby">
                 <input type="text" id="stahovani-strany" class="stahovani-text"
                        placeholder="vše, nebo třeba 1, 3, 13-45, 50-"
-                       inputmode="numeric" autocomplete="off">
+                       inputmode="numeric" autocomplete="off" aria-describedby="stahovani-strany-chyba">
+                <p class="stahovani-chyba-pole" id="stahovani-strany-chyba" role="alert" hidden></p>
               </div>
             </div>
             <div class="stahovani-radek" data-pole="prazdne">
@@ -408,7 +409,7 @@ window.Stahovani = (function () {
         if (dotazRetezec(Object.assign({format: f2}, p2)) !== soucasny) return;
         if (j.error) { chybaVNastaveni(j.error); return; }
         if (vlastni) nastavTlacitko(!!j.hotovo);
-        okno.souhrn.classList.remove('stahovani-chyba');
+        chybaVNastaveni(null);
         okno.souhrn.textContent = j.stran ? popisVyberu(j)
           : 'Z tohohle nastavení nevyjde ani jedna strana.';
         vykresliPisne(j.stran ? j.pisne : []);
@@ -420,9 +421,17 @@ window.Stahovani = (function () {
     }, 250);
   }
 
+  // Chyba v zápisu stran: červeně přímo pod polem Strany (a pole červeně orámované).
+  // text null chybu smaže. Jiné chyby receptu z okna vzniknout nemůžou.
   function chybaVNastaveni(text) {
-    okno.souhrn.textContent = text;
-    okno.souhrn.classList.add('stahovani-chyba');
+    const pole = okno.zaclona.querySelector('#stahovani-strany');
+    const chyba = okno.zaclona.querySelector('#stahovani-strany-chyba');
+    chyba.textContent = text || '';
+    chyba.hidden = !text;
+    pole.classList.toggle('chybne', !!text);
+    pole.setAttribute('aria-invalid', text ? 'true' : 'false');
+    if (!text) return;
+    okno.souhrn.textContent = '';
     vykresliPisne([]);
     okno.spustit.disabled = true;
   }
@@ -435,7 +444,9 @@ window.Stahovani = (function () {
     if (j.obalek) casti.push(`${stran(j.obalek)} obálky`);
     if (j.bez_pisne) casti.push(`${stran(j.bez_pisne)} bez písně`);
     if (casti.length) veta += `, z toho ${casti.join(' a ')}`;
-    return veta + '.';
+    veta += '.';
+    if (j.posledni != null) veta += ` Zpěvník končí stranou ${j.posledni}, vyšší čísla se vynechají.`;
+    return veta;
   }
 
   const UKAZ_PISNI = 3;   // kolik se jich vypíše rovnou; zbytek je pod „a dalších X"
@@ -531,7 +542,7 @@ window.Stahovani = (function () {
     o.zaclona.querySelector('#stahovani-strany').value = '';
     const vseObsah = o.zaclona.querySelector('input[name="obsah"][value="vse"]');
     if (vseObsah) vseObsah.checked = true;
-    o.souhrn.classList.remove('stahovani-chyba');
+    chybaVNastaveni(null);
     o.zaclona.hidden = false;
     zmenaVyberu();
     oznacHotove(bookId);
@@ -562,7 +573,7 @@ window.Stahovani = (function () {
   /* ---------- průběh ---------- */
 
   function ukazPostup() {
-    okno.nadpis.textContent = 'Připravuji soubor';
+    okno.nadpis.textContent = 'Soubor se připravuje';
     okno.nastaveni.hidden = true;
     okno.postup.hidden = false;
     okno.spustit.hidden = true;
