@@ -658,7 +658,7 @@ def main():
             page.wait_for_selector("#vyber-strany .vs-novy")
             ok("Nový zpěvník… je poslední řádek seznamu zpěvníků",
                page.evaluate("[...document.querySelectorAll('.vs-zpevniky > li')].pop().querySelector('.vs-novy') !== null"))
-            ok("věta nad seznamem srozumitelně", page.inner_text("#vs-co") == "Vyberte zpěvník se stranou k úpravě, nebo založte nový.")
+            ok("věta nad seznamem srozumitelně", page.inner_text("#vs-co") == "Vybrat zpěvník se stranou k úpravě, nebo založit nový.")
             page.click(".vs-novy")
             page.wait_for_url("**/my-songbooks**")
             page.wait_for_function("document.getElementById('nb-save-top').textContent.trim() === 'Vytvořit a otevřít stranu'", timeout=10000)

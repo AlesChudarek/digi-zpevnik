@@ -870,13 +870,24 @@ function zmenFormat(novy) {
   zalohuj();
 }
 
+// Číslo se drží v mezích pole (min/max) - jinak by překlep (1 místo 12) zmenšil styl
+// na nečitelné písmo. Opravená hodnota se vrátí i do pole.
 function hodnotaPrvku(prvek) {
   if (prvek.type === 'checkbox') return prvek.checked;
-  if (prvek.type === 'number') return parseFloat(String(prvek.value).replace(',', '.'));
+  if (prvek.type === 'number') {
+    let h = parseFloat(String(prvek.value).replace(',', '.'));
+    if (Number.isNaN(h)) return h;
+    if (prvek.min !== '') h = Math.max(h, parseFloat(prvek.min));
+    if (prvek.max !== '') h = Math.min(h, parseFloat(prvek.max));
+    if (String(h) !== prvek.value) prvek.value = h;
+    return h;
+  }
   return prvek.value;
 }
 
-const udalostPrvku = (prvek) => (prvek.type === 'checkbox' || prvek.tagName === 'SELECT' ? 'change' : 'input');
+// Číselná pole až po dopsání (Enter, odchod z pole, šipky): změna stylu překreslí panel
+// a pole by po první číslici ztratilo fokus.
+const udalostPrvku = (prvek) => (prvek.type === 'checkbox' || prvek.type === 'number' || prvek.tagName === 'SELECT' ? 'change' : 'input');
 
 // Panel: data-nastaveni="klic" (formát, akordy) a data-styl-pole="klic" (upravovaný styl).
 function napojPanel() {
@@ -1370,7 +1381,7 @@ async function ulozKoncepty(seznam) {
   const chyby = [];
   for (const k of seznam) {
     try {
-      if (JSON.stringify(k.zdroj.obsah).includes('"src":"data:')) throw new Error('obrázek strany se nenahrál - otevřete ji a uložte znovu');
+      if (JSON.stringify(k.zdroj.obsah).includes('"src":"data:')) throw new Error('obrázek strany se nenahrál - je potřeba ji otevřít a uložit znovu');
       const d = await odesliStranu(k.zdroj, { strana: k.strana, za: k.za });
       smazKoncept(k.klic);
       if (!k.strana && d.strana) zaradNovou(d.strana, k.cislo);
@@ -1779,7 +1790,7 @@ function mrizkaSablon(telo, nadpis, seznam, vlastni) {
 }
 
 async function otevriSablony() {
-  el('sablony-co').textContent = jePrazdnaStrana() ? 'Vyberte rozvržení strany.'
+  el('sablony-co').textContent = jePrazdnaStrana() ? 'Vybrat rozvržení strany.'
     : 'Šablona nahradí obsah této strany (Zpět ho vrátí).';
   el('okno-sablon').hidden = false;
   el('sablony-zavrit').focus();
@@ -1937,7 +1948,7 @@ async function pridejStrany() {
   try {
     const zdroj = obsah === 'kopie' ? await zdrojKopie(+el('ns-kopie').value) : zdrojSablony(najdiSablonu(el('ns-sablona').value));
     if (JSON.stringify(zdroj.obsah).includes('"src":"data:')) {
-      throw new Error('Strana ke kopii má obrázek, který se ještě nenahrál. Nejdřív ji otevřete a uložte.');
+      throw new Error('Strana ke kopii má obrázek, který se ještě nenahrál. Je potřeba ji nejdřív otevřít a uložit.');
     }
     const soubory = await souboryStrany(zdroj);
     let za = kam === 'konec' ? KONTEXT.strany[KONTEXT.strany.length - 1].id : stranaProPridani().id;
@@ -2303,6 +2314,8 @@ function akceSloky(sloky, tato) {
 
 // Panel Akordy: všechny sloky strany s akcí. Překreslí se po změně dokumentu.
 let docSlok = null;
+let posledniAkceSloky = -Infinity;
+const PRODLEVA_AKCE_SLOKY = 700;
 function obnovSlokyVPanelu(vynutit = false) {
   if (!vynutit && docSlok === view.state.doc) return;
   docSlok = view.state.doc;
@@ -2338,7 +2351,11 @@ function obnovSlokyVPanelu(vynutit = false) {
         b.dataset.napoveda = akce.text.replace(/^♪ /, '');
         if (akce.smazat) b.className = 'smazat';
         b.addEventListener('mousedown', (e) => e.preventDefault());
-        b.addEventListener('click', () => akce.proved());
+        b.addEventListener('click', () => { posledniAkceSloky = performance.now(); akce.proved(); });
+        // Po akci je na stejném místě opačné tlačítko (Doplnit -> Smazat): chvíli nejde
+        // stisknout, ať dvojklik akordy hned zase nesmaže.
+        const zbyva = PRODLEVA_AKCE_SLOKY - (performance.now() - posledniAkceSloky);
+        if (zbyva > 0) { b.disabled = true; setTimeout(() => { b.disabled = false; }, zbyva); }
         li.appendChild(b);
       }
       seznam.appendChild(li);
@@ -2707,6 +2724,7 @@ function obnovKontext(state) {
   } else if (druh === 'cislo') napisPopis(popis, 'Číslo strany', 'tažením posunout, přichytí se ke středu a k okrajům · platí pro všechny strany · Esc zruší výběr');
   else napisPopis(popis, 'Nic nevybráno', `strana ${nastaveni.format || 'A5'} · klik do textu ho upraví, klik na obrázek, náplast nebo číslo strany je vybere`);
 
+  drzVyskuListy();
   if (typeof startUkoncen !== 'undefined') obnovStart();
   // Štítek nástroje nad stranou.
   const rezim = el('navrh-rezim');
@@ -2717,6 +2735,27 @@ function obnovKontext(state) {
       : nastroj === 'text' ? 'Nástroj Text: klik nebo tažení vloží rámeček'
       : `Nástroj Náplast: ${NAZVY_TVARU[naplast.druh].toLowerCase()}`;
   }
+}
+
+// S nástrojem Vložit akordy se lišta v užším okně střídá mezi jedním řádkem (vybraný
+// akord) a dvěma (text + akordy). Strana by při psaní akordů poskakovala a další klik
+// by trefil jiný řádek - proto má lišta s nástrojem výšku té širší varianty (změřená
+// jednou pro šířku okna). Bez nástroje se výška řídí obsahem.
+let vyskaListy = 0, sirkaListy = 0;
+function drzVyskuListy() {
+  const lista = koren.querySelector('.navrh-kontext');
+  if (!lista) return;
+  lista.style.minHeight = '';
+  if (!rezimAkordu) return;
+  if (window.innerWidth !== sirkaListy) {
+    sirkaListy = window.innerWidth;
+    const skupiny = [...lista.querySelectorAll('.skupina')];
+    const puvodne = skupiny.map((g) => g.hidden);
+    for (const g of skupiny) g.hidden = !(g.dataset.pro || '').split(' ').some((t) => t === 'text' || t === 'akordy');
+    vyskaListy = lista.offsetHeight;
+    skupiny.forEach((g, i) => { g.hidden = puvodne[i]; });
+  }
+  lista.style.minHeight = vyskaListy + 'px';
 }
 
 // Výběr, který nic neupravuje: kurzor mimo rámeček (smazaný poslední rámeček - psaní by

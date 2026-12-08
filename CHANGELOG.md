@@ -12,6 +12,19 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.4.2 · 8. 12. 2026
+
+Opravy v editoru stran podle zkušebního proklikání.
+
+- Velikost písma a další čísla ve stylu jdou napsat celá - pole už po první číslici
+  neztratí kurzor. Hodnota mimo rozsah (třeba 1 pt) se opraví na nejbližší povolenou.
+- Zpět po vložení akordu ho odebere celý, bez prázdného rámečku.
+- S nástrojem Vložit akordy už strana v užším okně při psaní akordů neposkakuje.
+- Akordy slok v panelu: hned po Doplnit / Smazat jde tlačítko chvíli nestisknout -
+  dvojklik akordy hned zase nesmaže.
+- Záložka Zpětná vazba jde použít i nad otevřeným oknem (třeba editorem zpěvníku).
+- Další kopie zpěvníku se číslují: „(kopie 2)“, „(kopie 3)“.
+
 ## 3.4.1 · 8. 12. 2026
 
 - Editor stran upozorní před uložením do cizího zpěvníku (sdíleného nebo upravovaného

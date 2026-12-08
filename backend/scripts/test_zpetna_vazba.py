@@ -404,6 +404,17 @@ def prohlizec():
         zkontroluj(es.get("adresa") == "/editor-strany" and isinstance(es.get("prvku"), int),
                    "adresa strany a počet prvků", es)
 
+        print("\n── nad oknem stránky ──")
+        page.goto(base + "/my-songbooks?create=1")
+        page.wait_for_selector("#new-book-modal .modal", state="visible")
+        nahore = page.evaluate("""() => { const r = document.querySelector('.zv-zalozka').getBoundingClientRect();
+          const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(e && e.closest('.zv-zalozka')); }""")
+        zkontroluj(nahore, "záložka je nad otevřeným oknem editoru zpěvníku")
+        page.click(".zv-zalozka")
+        zkontroluj(page.is_visible(".zv-okno") and page.is_visible("#new-book-modal .modal"),
+                   "klik na záložku otevře formulář a okno editoru zůstane otevřené")
+        page.click(".zv-okno .zv-krizek") if page.locator(".zv-okno .zv-krizek").count() else page.keyboard.press("Escape")
+
         print("\n── telefon 390 px ──")
         page.set_viewport_size({"width": 390, "height": 760})
         page.goto(base + "/my-songbooks")

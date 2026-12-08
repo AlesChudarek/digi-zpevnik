@@ -474,6 +474,14 @@ def main():
         vk = A.db.session.get(A.Songbook, vlastni_kopie) if vlastni_kopie else None
         zkontroluj(r.status_code == 200 and vk and vk.title == "Originál (kopie)" and vk.owner_id == 3,
                    "Vytvořit kopii vlastního zpěvníku", r.get_json())
+    # Další kopie (i kopie kopie) dostane číslo, ne „(kopie) (kopie)“.
+    druha = (u3.post(f"/api/zpevnik/{original}/kopie").get_json() or {}).get("id")
+    treti = (u3.post(f"/api/zpevnik/{vlastni_kopie}/kopie").get_json() or {}).get("id")
+    with A.app.app_context():
+        nazvy = [A.db.session.get(A.Songbook, x).title for x in (druha, treti)]
+    zkontroluj(nazvy == ["Originál (kopie 2)", "Originál (kopie 3)"], "další kopie se číslují", nazvy)
+    for x in (druha, treti):
+        u3.delete(f"/api/my-songbooks/{x}")
     # Mazání zpěvníku se členy společných úprav přepíše krok 3 (nabídka kopie); tady
     # se maže zpěvník bez členů - vlastní kopie, která sdílí obrázky stran s ostatními.
     u3.post(f"/api/my-songbooks/{vlastni_kopie}/share", json={"email": EMAIL5, "druh": "kopie"})

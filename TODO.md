@@ -8,6 +8,8 @@ Značky: `[ ]` nehotové, `[X]` hotové, `(?)` nejistý nebo neověřený zápis
 - [X] v editoru číslo strany na střed
 - [X] v editoru pozice tlačítka uložit
 - [X] přidávání blank page (non-song) mezi vlastní písničky
+- [ ] duplikovat stranu nekopíruje píseň - možná by měla (ručně přidané); nápověda u tlačítka
+      je zbytečně dlouhá - stačí „Duplikovat stranu“
 - [X] přidávání vlastní písně v edit songbook "+ přidat píseň" s dalším vyskakovacím oknem
 - [X] funkcionalita tlačítek odstranit ze zpěvníku
 - [X] sjednotit tlačítka na odstraňování a přidávání písniček
@@ -1373,6 +1375,27 @@ kdo maže.
         tužka / úprava - klik ji otevře k úpravě, ne ke zvětšení
       - [X] editor zpěvníku: štítek „navržená“ na náhledu strany je mírně mimo střed
 
+      - **Zpětná vazba z testu Claudem v Chromu (8. 12.)** - Aleš schválil všechno kromě
+        snímku obrazovky bez dotazu prohlížeče a editoru stran na telefonu:
+        - [X] velikost písma ve stylu: po první číslici pole ztratí fokus, styl dostane 1 pt
+              (min 5 se nehlídá) - rozbije text na všech stranách se stylem
+        - [X] Zpět po vložení akordu nechá prázdný akord a výběr „Akord“ (vložení = 2 kroky)
+        - [X] lišta nad stranou se po potvrzení akordu zalomí (45 → 81 px na 1126 px), strana
+              poskočí a další klik trefí jiný řádek
+        - [X] Akordy slok v panelu: „Doplnit“ se na místě změní na „Smazat“ - dvojklik smaže
+        - [X] akordy prvního řádku sloky po refrénu se dotýkají textu nad ní - není chyba:
+              Claude psal sloku hned za refrén bez prázdného řádku (každý řádek je odstavec)
+        - [X] záložka Zpětná vazba je pod oknem editoru zpěvníku (z-index)
+        - [X] texty neosobně: „Klikni nebo přetáhni…“ (editor zpěvníku), „Vyberte…“ (editor stran)
+        - [ ] vykání jinde na webu (heslo.html, hlášky serveru „Zkuste…“, správa „Vyberte…“)
+        - [X] kopie zpěvníku: „(kopie 2)“ místo „(kopie) (kopie)“
+        - [ ] Zpět i pro změny stylů
+        - [ ] píseň navržená v editoru stran do obsahu: nabídnout podle odstavce Název/Autor
+        - [ ] zapamatovat přiblížení při listování stranami
+        - [ ] odkaz „‹ Zpěvník“ v editoru stran: zpět tam, odkud uživatel přišel (výběr v liště)
+        - [ ] zamčené prvky propadají: klik projde skrz, Alt+klik vybere, přes ně jde přidávat
+              (Aleš 8. 12.); podklad (sken) = obyčejný zamčený obrázek - teď s ním po
+              Alt+kliku nejde nic dělat. Otevřené: zamčený textový rámeček (text jde psát)
+
 ## Rucne pridane - pokud tohle cte llm, prepis todo pod timto nadpisem do spravne kategorie
-Duplikovat stranku nekopiruje pisen? mozna by melo. tak jako tak ten hover popis je zbytecne dlouhy. dej tam jen duplikovat stranu
 popis pri pokusu ulozeni s presahy mimo stranku je zbytecne dlouhy. jen zminit ze se bud zachovaji na obou stranach nebo jen na jedne s vetsinou.

@@ -675,7 +675,7 @@
           <div class="field-file">
             <label>Přední obálka zvenku</label>
           <label class="dropzone" id="dz-front-outer">
-            <span class="dz-label">Klikni nebo přetáhni obrázek sem</span>
+            <span class="dz-label">Kliknout nebo přetáhnout obrázek sem</span>
             <input type="file" accept="image/*" id="file-front-outer">
             <button class="dz-clear" id="clear-front-outer" data-napoveda="Odebrat"><img src="{{ static_bust('img/icons/minus_circle.svg') }}" alt="Odebrat"></button>
           </label>
@@ -683,7 +683,7 @@
         <div class="field-file">
           <label>Zadní obálka zvenku</label>
           <label class="dropzone" id="dz-back-outer">
-            <span class="dz-label">Klikni nebo přetáhni obrázek sem</span>
+            <span class="dz-label">Kliknout nebo přetáhnout obrázek sem</span>
             <input type="file" accept="image/*" id="file-back-outer">
             <button class="dz-clear" id="clear-back-outer" data-napoveda="Odebrat"><img src="{{ static_bust('img/icons/minus_circle.svg') }}" alt="Odebrat"></button>
           </label>
@@ -691,7 +691,7 @@
         <div class="field-file">
           <label>Přední obálka zevnitř</label>
           <label class="dropzone" id="dz-front-inner">
-            <span class="dz-label">Klikni nebo přetáhni obrázek sem</span>
+            <span class="dz-label">Kliknout nebo přetáhnout obrázek sem</span>
             <input type="file" accept="image/*" id="file-front-inner">
             <button class="dz-clear" id="clear-front-inner" data-napoveda="Odebrat"><img src="{{ static_bust('img/icons/minus_circle.svg') }}" alt="Odebrat"></button>
           </label>
@@ -699,7 +699,7 @@
         <div class="field-file">
           <label>Zadní obálka zevnitř</label>
           <label class="dropzone" id="dz-back-inner">
-            <span class="dz-label">Klikni nebo přetáhni obrázek sem</span>
+            <span class="dz-label">Kliknout nebo přetáhnout obrázek sem</span>
             <input type="file" accept="image/*" id="file-back-inner">
             <button class="dz-clear" id="clear-back-inner" data-napoveda="Odebrat"><img src="{{ static_bust('img/icons/minus_circle.svg') }}" alt="Odebrat"></button>
           </label>
@@ -1049,7 +1049,7 @@
           { dz: 'dz-front-inner', file: 'file-front-inner', face: 'tex-front-inner' },
           { dz: 'dz-back-inner',  file: 'file-back-inner',  face: 'tex-back-inner'  },
         ];
-        const defaultText = 'Klikni nebo přetáhni obrázek sem';
+        const defaultText = 'Kliknout nebo přetáhnout obrázek sem';
         pairs.forEach(p => {
           const dz = document.getElementById(p.dz);
           const input = document.getElementById(p.file);
@@ -1247,7 +1247,7 @@ function openCreateModal() {
           if (input) input.value = '';
           if (face) face.style.backgroundImage = '';
           if (dz) dz.classList.remove('filled');
-          if (label) { label.textContent = 'Klikni nebo přetáhni obrázek sem'; label.style.fontWeight = '600'; }
+          if (label) { label.textContent = 'Kliknout nebo přetáhnout obrázek sem'; label.style.fontWeight = '600'; }
           // Set removal flag and mark dirty for change detection
           try {
             const key = idInput.replace('file-', '').replace(/-/g, '_'); // e.g. front_outer

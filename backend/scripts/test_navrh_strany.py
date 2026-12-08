@@ -299,6 +299,7 @@ def test_prohlizece(p, base, jmeno):
     page.wait_for_timeout(150)
     po_smazani = J("document.querySelectorAll('.akord-kotva').length")
     ok('Smazat odebere akordy sloky', po_smazani < pocet, (pocet, po_smazani))
+    ok('tlačítko Doplnit hned po Smazat chvíli nejde stisknout (dvojklik nic nevrátí)', page.is_disabled(tlacitko_slok))
     ok('u sloky bez akordů je Doplnit jako 1.', page.text_content(tlacitko_slok) == 'Doplnit jako 1.', page.text_content(tlacitko_slok))
     page.click(tlacitko_slok)
     page.wait_for_timeout(150)
@@ -338,6 +339,16 @@ def test_prohlizece(p, base, jmeno):
     page.keyboard.press('Enter')
     a = J('T.akordy()')
     ok('akord patří ke kliknutému znaku', len(a) == 1 and a[0]['n'] == 'Ami' and a[0]['znak'] == 'u', a)
+    # Zpět vrátí vložení celé - bez prázdného akordu a výběru neexistujícího akordu.
+    page.keyboard.press(f'{MOD}+z')
+    page.wait_for_timeout(50)
+    ok('Zpět po vložení akordu ho odebere celý jedním krokem',
+       J('T.akordy()') == [] and J("document.querySelectorAll('.akord-kotva').length") == 0
+       and J("document.getElementById('navrh').dataset.vyber") != 'akord',
+       (J('T.akordy()'), J("document.getElementById('navrh').dataset.vyber")))
+    page.keyboard.press(f'{MOD}+y')
+    page.wait_for_timeout(50)
+    ok('Znovu ho vrátí', [x['n'] for x in J('T.akordy()')] == ['Ami'], J('T.akordy()'))
     page.wait_for_timeout(100)
     r, z = J('T.akord(0)'), J(f'T.znak({S2}, 4)')
     ok('akord sedí nad svým znakem', abs(r['x'] - z['x']) < tol, round(r['x'] - z['x'], 2))
@@ -370,8 +381,7 @@ def test_prohlizece(p, base, jmeno):
       return [...tops].sort((a, b) => a - b); }})()""")
     ok('akord na zalomeném řádku zvětší jen ten řádek',
        radky2[0] == radky[0] and radky2[-1] - radky2[-2] > vyska0 + 8 * m, (radky, radky2))
-    page.keyboard.press(f'{MOD}+z')
-    page.keyboard.press(f'{MOD}+z')
+    page.keyboard.press(f'{MOD}+z')     # vložení akordu je jeden krok Zpět
 
     # Druhý akord hned vedle: kolize se jen označí, text se nehýbe.
     J('navrhStrany.prepniRezimAkordu(true)')
@@ -507,7 +517,14 @@ def test_prohlizece(p, base, jmeno):
     page.click('#seznam-stylu li[data-styl="sloka"] .upravit')
     ok('tužka rozbalí úpravu stylu', J("!document.getElementById('uprava-stylu').hidden"))
     ukaz(page, '[data-styl-pole="velikost"]')
-    page.fill('[data-styl-pole="velikost"]', '14')
+    # Psaní jako uživatel: po první číslici pole nesmí ztratit fokus (dřív z „14“ zbyl 1 pt).
+    page.click('[data-styl-pole="velikost"]')
+    page.keyboard.press(f'{MOD}+a')
+    page.keyboard.type('14', delay=60)
+    ok('velikost stylu jde napsat dvěma číslicemi (pole drží fokus)',
+       J("document.activeElement.dataset.stylPole") == 'velikost' and page.input_value('[data-styl-pole="velikost"]') == '14',
+       (J("document.activeElement.tagName"), page.input_value('[data-styl-pole="velikost"]')))
+    page.keyboard.press('Enter')
     page.wait_for_timeout(100)
     ok('úprava stylu změní všechny sloky', J(f"getComputedStyle(document.querySelectorAll('.ps-p')[{S1}]).fontSize")
        == J("Math.round(14 * 96 / 72 * 100) / 100 + 'px'") or abs(float(J(f"parseFloat(getComputedStyle(document.querySelectorAll('.ps-p')[{S1}]).fontSize)")) - 14 * 96 / 72) < 0.1)
@@ -588,7 +605,12 @@ def test_prohlizece(p, base, jmeno):
     ukaz(page, '#seznam-stylu li[data-styl="refren"] .upravit')
     page.click('#seznam-stylu li[data-styl="refren"] .upravit')
     ukaz(page, '[data-styl-pole="velikost"]')
+    page.fill('[data-styl-pole="velikost"]', '1')
+    page.press('[data-styl-pole="velikost"]', 'Enter')
+    ok('velikost stylu pod nejmenší hodnotu se opraví na 5 pt', page.input_value('[data-styl-pole="velikost"]') == '5',
+       page.input_value('[data-styl-pole="velikost"]'))
     page.fill('[data-styl-pole="velikost"]', '13')
+    page.press('[data-styl-pole="velikost"]', 'Enter')
     page.wait_for_timeout(100)
     velikosti = J("""[...document.querySelectorAll('.ps-p')].filter(p => p.dataset.styl.startsWith('refren')).map(p => p.dataset.styl + ':' + getComputedStyle(p).fontSize)""")
     ok('štětec: starší verze stylu zůstane, jak byla', any(v.startswith('refren-0:10.66') for v in velikosti), velikosti)
@@ -1448,6 +1470,33 @@ def test_vice_prvku(page):
     J("(o) => { const v = navrhStrany.view; v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, navrhStrany.schema.nodeFromJSON(o).content)); }", puvodni)
 
 
+def test_lista_neposkoci(page):
+    """Užší okno (1126 px): lišta nad stranou se zalomí, ale při psaní akordů nemění
+    výšku - jinak strana poskočí a další klik trefí jiný řádek."""
+    print('\n── lišta při psaní akordů ──')
+    J = page.evaluate
+    puvodni = page.viewport_size
+    page.set_viewport_size({'width': 1126, 'height': 759})
+    page.wait_for_timeout(300)
+    J("navrhStrany.view.focus()")
+    top = lambda: round(J("document.getElementById('stranka').getBoundingClientRect().top"))
+    znak = lambda k, i: J(f"""(() => {{ const p = [...document.querySelectorAll('.ps-ramecek .ps-p')].filter(x => x.textContent.trim().length > 12 && !x.querySelector('.akord-kotva'))[{k}];
+      const t = document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode(); const r = document.createRange(); r.setStart(t, {i}); r.setEnd(t, {i} + 1);
+      const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }})()""")
+    # Výška se smí změnit při zapnutí nástroje, při vkládání akordů už ne.
+    J('navrhStrany.prepniRezimAkordu(true)'); page.wait_for_timeout(100)
+    vysky = [top()]
+    page.mouse.click(*znak(0, 2)); page.wait_for_timeout(100); vysky.append(top())
+    page.keyboard.type('Ami'); page.keyboard.press('Enter'); page.wait_for_timeout(100); vysky.append(top())
+    page.mouse.click(*znak(0, 6)); page.wait_for_timeout(100); vysky.append(top())
+    page.keyboard.type('C'); page.keyboard.press('Enter'); page.wait_for_timeout(100); vysky.append(top())
+    ok('strana při vkládání akordů neposkočí (lišta drží výšku)', len(set(vysky)) == 1, vysky)
+    page.keyboard.press(f'{MOD}+z'); page.keyboard.press(f'{MOD}+z')
+    J('navrhStrany.prepniRezimAkordu(false)')
+    page.set_viewport_size(puvodni)
+    page.wait_for_timeout(200)
+
+
 def test_pristup(p, base):
     print("\n── přístup ──")
     br = p.chromium.launch()
@@ -1485,6 +1534,7 @@ def test_pristup(p, base):
     test_uchyty_naplasti(page)
     test_otoceni_a_zamek(page, 'chromium')
     test_vice_prvku(page)
+    test_lista_neposkoci(page)
     page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
     page.wait_for_selector('#sablony-telo .sablona')
     ok('ukázka: okno Šablony jen se 3 šablonami pro všechny, bez ukládání vlastních',

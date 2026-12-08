@@ -3404,7 +3404,7 @@ def sprava_zkopiruj_zpevnik(songbook_id):
     if sb is None:
         return jsonify(NENALEZEN[0]), NENALEZEN[1]
     pred = zjisti_mista([current_user.id])
-    nova = kopiruj_zpevnik(sb, current_user.id, f"{sb.title} (kopie)")
+    nova = kopiruj_zpevnik(sb, current_user.id, nazev_kopie(sb.title, current_user.id))
     zapis_zasah('zkopíroval si zpěvník', komu=db.session.get(User, sb.owner_id), zpevnik=sb)
     zkontroluj_limity(pred)
     db.session.commit()
@@ -3677,6 +3677,17 @@ def _prevezmi_nahled_strany(stara, nova, zdroj):
         pass   # vyrobí se při prvním zobrazení jako dřív
 
 
+def nazev_kopie(nazev, vlastnik_id):
+    """Název kopie zpěvníku: „Název (kopie)“, další „Název (kopie 2)“, „(kopie 3)“… -
+    ne „(kopie) (kopie)“. Kopie kopie dostane číslo podle původního názvu."""
+    zaklad = re.sub(r'\s*\(kopie(?: \d+)?\)$', '', nazev or '').strip() or (nazev or '')
+    obsazene = {t for (t,) in db.session.query(Songbook.title).filter_by(owner_id=vlastnik_id)}
+    kandidat, n = f"{zaklad} (kopie)", 2
+    while kandidat in obsazene:
+        kandidat, n = f"{zaklad} (kopie {n})", n + 1
+    return kandidat
+
+
 def kopiruj_zpevnik(sb, vlastnik_id, nazev=None):
     """Samostatná kopie zpěvníku pro daného vlastníka. Necommituje.
 
@@ -3751,7 +3762,7 @@ def vytvor_kopii(songbook_id):
     if is_guest(current_user) or not smi_tvorit(current_user):
         return jsonify({'ok': False, 'error': 'Duplikovat může jen ověřený účet.'}), 403
     pred = zjisti_mista([current_user.id])
-    nova = kopiruj_zpevnik(sb, current_user.id, f"{sb.title} (kopie)")
+    nova = kopiruj_zpevnik(sb, current_user.id, nazev_kopie(sb.title, current_user.id))
     zkontroluj_limity(pred)
     db.session.commit()
     dopocitej_nahledy(nova.id)

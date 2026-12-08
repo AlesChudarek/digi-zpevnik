@@ -339,11 +339,17 @@ export class OvladacAkordu {
       this.otevriPole(pos);
       return;
     }
-    let tr = state.tr;
-    if (nahradit) { tr = tr.delete(nahradit[0], nahradit[1]); pos = tr.mapping.map(pos); }
-    tr = tr.insert(pos, schema.nodes.akord.create({ n: '' }));
-    tr.setSelection(NodeSelection.create(tr.doc, pos));
+    // Prázdný akord (než se napíše jméno) je mimo historii: do Zpět jde až pojmenovaný
+    // (potvrdPole), jinak by Zpět po vložení nechal prázdný akord. Smazání označeného
+    // textu (nahradit) je vlastní krok Zpět.
     this.view.focus();
+    if (nahradit) {
+      const tr = closeHistory(state.tr).delete(nahradit[0], nahradit[1]);
+      pos = tr.mapping.map(pos);
+      this.view.dispatch(tr);
+    }
+    const tr = this.view.state.tr.insert(pos, schema.nodes.akord.create({ n: '' })).setMeta('addToHistory', false);
+    tr.setSelection(NodeSelection.create(tr.doc, pos));
     this.view.dispatch(tr);
     this.novy = true;
     this.otevriPole(pos);
@@ -607,10 +613,26 @@ export class OvladacAkordu {
     const pos = this.upravovany;
     if (pos == null) return null;
     const hodnota = this.pole.value.trim();
+    const novy = this.novy;
     this.zavriPole();
     const { state } = this.view;
     const node = state.doc.nodeAt(pos);
     if (!jeAkord(node)) return pos;
+    if (novy && !node.attrs.n) {
+      // Nový akord: prázdný (mimo historii) pryč, pojmenovaný jedním krokem Zpět.
+      const sel = state.selection;
+      const naAkordu = (sel instanceof NodeSelection && sel.from === pos) || (sel.empty && (sel.from === pos || sel.from === pos + 1));
+      this.view.dispatch(state.tr.delete(pos, pos + 1).setMeta('addToHistory', false).setMeta('novyAkord', true));
+      if (hodnota) {
+        const tr = closeHistory(this.view.state.tr).insert(pos, schema.nodes.akord.create({ ...node.attrs, n: hodnota }));
+        if (naAkordu) tr.setSelection(TextSelection.create(tr.doc, pos));
+        this.view.dispatch(tr);
+      } else if (naAkordu) {
+        this.view.dispatch(this.view.state.tr.setSelection(TextSelection.create(this.view.state.doc, pos)));
+      }
+      if (vratFokus) this.view.focus();
+      return pos;
+    }
     // Výběr se vrací k akordu, jen když na něm pořád je - klik na jiný prvek (zavřel pole)
     // už vybral ten prvek a zápis akordu mu ho nesmí vzít.
     const sel = state.selection;
@@ -637,7 +659,7 @@ export class OvladacAkordu {
     const { state } = this.view;
     const node = pos != null ? state.doc.nodeAt(pos) : null;
     if (novy && jeAkord(node) && !node.attrs.n) {
-      const tr = state.tr.delete(pos, pos + 1);
+      const tr = state.tr.delete(pos, pos + 1).setMeta('addToHistory', false).setMeta('novyAkord', true);
       tr.setSelection(TextSelection.create(tr.doc, pos));
       this.view.dispatch(tr);
     } else if (pos != null) {
@@ -744,7 +766,8 @@ export class OvladacAkordu {
 // Po transakci: akordy, před kterými se mazalo (jejich znak zmizel), k bliknutí.
 export function akordyPoMazani(tr) {
   const vysledek = [];
-  if (!tr.docChanged) return vysledek;
+  // Výměna prázdného nového akordu za pojmenovaný (potvrdPole) nic nepřesouvá.
+  if (!tr.docChanged || tr.getMeta('novyAkord')) return vysledek;
   tr.steps.forEach((krok, i) => {
     const mapa = krok.getMap();
     mapa.forEach((odStare, doStare, odNove, doNove) => {

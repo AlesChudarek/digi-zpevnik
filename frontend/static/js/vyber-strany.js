@@ -27,7 +27,7 @@
           <button type="button" class="vs-zpet" aria-label="Zpět na zpěvníky" hidden>‹</button>
           <h2 id="vs-nadpis">Upravit stranu</h2>
         </div>
-        <p class="vs-co" id="vs-co">Vyberte zpěvník.</p>
+        <p class="vs-co" id="vs-co">Vybrat zpěvník.</p>
         <div class="vs-telo" id="vs-telo"></div>
         ${misto ? '' : '<div class="actions"><button type="button" class="btn vs-zavrit">Zavřít</button></div>'}
       </div>`;
@@ -73,7 +73,7 @@
 
   async function ukazZpevniky() {
     okno.nadpis.textContent = 'Upravit stranu';
-    okno.co.textContent = 'Vyberte zpěvník se stranou k úpravě, nebo založte nový.';
+    okno.co.textContent = 'Vybrat zpěvník se stranou k úpravě, nebo založit nový.';
     okno.zpet.hidden = true;
     okno.telo.innerHTML = '<p class="vs-prazdno">Načítá se…</p>';
     const d = await nacti('/api/navrh/vyber');
@@ -104,7 +104,7 @@
     const d = await nacti('/api/navrh/vyber?zpevnik=' + encodeURIComponent(id));
     if (!d) return;
     okno.nadpis.textContent = d.zpevnik.nazev;
-    okno.co.textContent = 'Vyberte stranu, nebo přidejte novou na konec.';
+    okno.co.textContent = 'Vybrat stranu, nebo přidat novou na konec.';
     okno.telo.innerHTML = '<div class="vs-strany">' + d.strany.map((s) => `
       <a class="vs-strana" href="${text(s.adresa)}" data-strana="${s.id}" title="${text(s.cislo + ' – ' + s.popis)}">
         <span class="vs-nahled">${s.nahled ? `<img src="${text(s.nahled)}" alt="" loading="lazy">` : '<span class="vs-prazdna"></span>'}

@@ -2,12 +2,14 @@
    vpravo dole. Formulář je `.okno` (css/okna.css) - panel, nadpis i tlačítka podle okna
    stahování; tady jen umístění a to, co okno samo nemá.
 
-   Vrstvy: záložka pod lištou a okny (900), formulář nad okny stránky (5500), ale pod
-   potvrzením (6000) a oznámením (6100) - chyba odeslání se ukáže nad ním.
+   Vrstvy: záložka nad okny stránky (5400 - chyba se dá nahlásit i z okna, třeba
+   z editoru zpěvníku), formulář nad ní (5500), oba pod potvrzením (6000) a oznámením
+   (6100) - chyba odeslání se ukáže nad ním. Na úzké obrazovce zabírají okna skoro celou
+   šířku a záložka by jim ležela přes obsah - tam zůstává pod okny (900).
    Každé pravidlo s `display` má vedle sebe [hidden], jinak by atribut hidden nefungoval. */
 
 .zv-zalozka {
-  position: fixed; right: 0; top: 50%; z-index: 900; transform: translateY(-50%);
+  position: fixed; right: 0; top: 50%; z-index: 5400; transform: translateY(-50%);
   writing-mode: vertical-rl;
   display: flex; align-items: center; gap: 6px;
   padding: 12px 6px; margin: 0;
@@ -86,6 +88,7 @@ html.theme-dark .zv-druh.zapnuty, html.theme-dark .zv-druh.zapnuty:hover {
 }
 .okno .zv-pozn, .zv-pozn { margin: 0; font-size: 13px; line-height: 1.4; color: var(--panel-muted, #666); }
 
+@media (max-width: 760px) { .zv-zalozka { z-index: 900; } }
 @media (pointer: coarse) {
   .zv-zalozka { padding: 14px 8px; }
   .okno .btn.zv-male { padding: 9px 14px; }
