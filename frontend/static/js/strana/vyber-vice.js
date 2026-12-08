@@ -15,7 +15,7 @@
 // do většího rámečku jen jinak zalomí).
 
 import { closeHistory } from 'prosemirror';
-import { zNahore } from './schema.js';
+import { zNahore, zmenaZamku } from './schema.js';
 
 const MM_NA_PX = 96 / 25.4;
 const KROK_MM = 0.5;
@@ -308,7 +308,7 @@ export class VyberVice {
     const prvky = this.prvky();
     const zamknout = !prvky.every((p) => p.node.attrs.zamceno);
     const tr = closeHistory(this.view.state.tr);
-    for (const p of prvky) tr.setNodeMarkup(p.pos, null, { ...p.node.attrs, zamceno: zamknout });
+    for (const p of prvky) tr.setNodeMarkup(p.pos, null, { ...p.node.attrs, ...zmenaZamku(p.node.attrs, zamknout) });
     this.view.dispatch(tr);
   }
 

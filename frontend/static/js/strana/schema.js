@@ -63,6 +63,12 @@ export function vrstvaPodTextem(tr, k) {
 // vrstva v `z`. Převod vrstvy zachová, takže strana vypadá stejně.
 export function znamaVerze(verze) { return verze === 2 || verze === VERZE_SCHEMATU; }
 
+// Zámek prvku. Sken strany (podklad) je vždy zamčený obrázek; odemčením se z něj stane
+// obyčejný obrázek (jde posunout, zvětšit, smazat, dát výš) - příznak podklad zmizí.
+export function zmenaZamku(attrs, zamknout) {
+  return zamknout ? { zamceno: true } : { zamceno: false, ...(attrs.podklad ? { podklad: false } : {}) };
+}
+
 export function dokumentZeZdroje(zdroj) {
   let obsah = zdroj.obsah;
   if (zdroj.verze === 2) {
@@ -79,6 +85,11 @@ export function dokumentZeZdroje(zdroj) {
       if (u === sken) return { ...u, attrs: { ...attrs, podklad: true, z: 0 } };
       return { ...u, attrs: { ...attrs, z: z.get(u) } };
     }) };
+  }
+  // Sken uložený dřív (bez zámku) se otevře zamčený - podklad je vždy zamčený.
+  if (obsah && Array.isArray(obsah.content)) {
+    obsah = { ...obsah, content: obsah.content.map((u) => (u && u.type === 'obrazek' && u.attrs && u.attrs.podklad && !u.attrs.zamceno
+      ? { ...u, attrs: { ...u.attrs, zamceno: true } } : u)) };
   }
   return schema.nodeFromJSON(obsah);
 }

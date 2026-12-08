@@ -11,7 +11,7 @@ import {
   EditorState, EditorView, NodeSelection, TextSelection, Plugin, keymap, baseKeymap, history,
   undo, redo, undoDepth, redoDepth, toggleMark, Slice, Fragment, closeHistory,
 } from 'prosemirror';
-import { schema, ROLE, VERZE_SCHEMATU, znamaVerze, dokumentZeZdroje, poradiVrstev, nastavVrstvy, zNahore, prazdnyDokument, prazdnaStrana, odstavceZTextu, textZUzlu, VESTAVENE_SABLONY } from './schema.js';
+import { schema, ROLE, VERZE_SCHEMATU, znamaVerze, dokumentZeZdroje, poradiVrstev, nastavVrstvy, zNahore, zmenaZamku, prazdnyDokument, prazdnaStrana, odstavceZTextu, textZUzlu, VESTAVENE_SABLONY } from './schema.js';
 import { AkordView, OvladacAkordu, pluginAkordu, akordyPoMazani } from './akord-uzel.js';
 import { PrvekView, nactiObrazek, vlozObrazek } from './ramecky.js';
 import { VyberVice } from './vyber-vice.js';
@@ -82,6 +82,18 @@ function posunUzel(n, dx) {
 const KONTEXT = (() => {
   try { return JSON.parse(document.getElementById('kontext-strany')?.textContent || 'null'); } catch (_) { return null; }
 })();
+// Odkaz zpět: kdo stranu otevřel z výběru (Editor strany v liště), vrátí se do výběru
+// stran téhož zpěvníku; jinak do editoru zpěvníku (vyber-strany.js, navrh-zpet).
+if (KONTEXT) {
+  try {
+    const zpet = sessionStorage.getItem('navrh-zpet');
+    const odkaz = document.getElementById('zpet-do-zpevniku');
+    if (odkaz && zpet === '/editor-strany?zpevnik=' + encodeURIComponent(KONTEXT.zpevnik)) {
+      odkaz.href = zpet;
+      odkaz.dataset.napoveda = 'Zpět na výběr strany';
+    }
+  } catch (_) { /* jen pohodlí */ }
+}
 // Režim plochy u strany zpěvníku: jedna strana, nebo dvojstrana s protější stranou.
 // Tady nahoře - nastavMeritko ho čte už při startu.
 // Ukázka pro účet bez prémia (navrh_strany.html, ukazka): editor nad ukázkovou stranou,
@@ -179,6 +191,16 @@ const VYCHOZI = {
 let nastaveni = structuredClone(VYCHOZI);
 let meritko = 1;
 let meritkoRucne = false;
+// Ručně nastavené přiblížení vydrží listování stranami (každá strana je nové načtení
+// stránky) - v rámci záložky prohlížeče. „Celá strana“ ho zruší.
+const KLIC_MERITKA = 'navrh-meritko';
+try {
+  const ulozene = parseFloat(sessionStorage.getItem(KLIC_MERITKA));
+  if (ulozene > 0) { meritko = ulozene; meritkoRucne = true; }
+} catch (_) { /* jen pohodlí */ }
+function zapamatujMeritko() {
+  try { if (meritkoRucne) sessionStorage.setItem(KLIC_MERITKA, String(meritko)); else sessionStorage.removeItem(KLIC_MERITKA); } catch (_) { /* jen pohodlí */ }
+}
 let rezimAkordu = false;
 let rozbalenyStyl = null;     // styl, jehož úprava je v panelu rozbalená
 
@@ -532,7 +554,7 @@ async function dokumentSeSkenem(src) {
   const k = Math.min(f.sirka / img.naturalWidth, f.vyska / img.naturalHeight);
   const w = Math.round(img.naturalWidth * k * 10) / 10, h = Math.round(img.naturalHeight * k * 10) / 10;
   return N.doc.create(null, [
-    N.obrazek.create({ src, x: Math.round((f.sirka - w) * 5) / 10, y: Math.round((f.vyska - h) * 5) / 10, w, h, podklad: true }),
+    N.obrazek.create({ src, x: Math.round((f.sirka - w) * 5) / 10, y: Math.round((f.vyska - h) * 5) / 10, w, h, podklad: true, zamceno: true }),
   ]);
 }
 
@@ -840,6 +862,7 @@ function nastavMeritko(nove) {
     meritko = Math.max(0.3, Math.min(3, (volnoX - (stran - 1) * 6) / (sirka * stran), volnoY / vyska));
   }
   meritko = Math.round(meritko * 100) / 100;
+  zapamatujMeritko();
   stranka.style.transform = `scale(${meritko})`;
   stranka.style.setProperty('--meritko', meritko);
   obal.style.width = sirka * meritko + 'px';
@@ -2622,13 +2645,15 @@ function druhVyberu(state) {
   if (sel instanceof NodeSelection) {
     const t = sel.node.type;
     if (t === N.akord) return 'akord';
-    if (t === N.obrazek) return sel.node.attrs.podklad ? 'podklad' : 'obrazek';
+    if (t === N.obrazek) return 'obrazek';
     if (t === N.tvar) return 'naplast';
     if (t === N.ramecek) return 'ramecek';
   }
   return sel.$from.parent.type === N.odstavec ? 'text' : 'nic';
 }
 
+// Zamčený obrázek a náplast: klik jimi projde (jako by tam nebyly), vybírá je Alt+klik.
+const ZAMCENY_POPIS = ' · klik projde skrz, vybírá se Alt+klikem · zámek odemkne';
 const NAZVY_TVARU = { obdelnik: 'Obdélník', elipsa: 'Elipsa', trojuhelnik: 'Trojúhelník', volny: 'Volný tvar' };
 const zapnutyNastroj = () => (naplast?.aktivni ? 'naplast' : nastrojTextu?.aktivni ? 'text' : rezimAkordu ? 'akord' : null);
 const cisloMm = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
@@ -2661,7 +2686,7 @@ function obnovKontext(state) {
   if (druh === 'vice') ukaz.add('vice');
   const p = zvlastniVyber ? null : prvekVyberu(state);
   // S nástrojem Akord jen akordy a text (pořadí, otočení a zámek by lištu zalomily).
-  if (p && !p.node.attrs.podklad && !p.node.attrs.presah && druh !== 'akord' && nastroj !== 'text' && nastroj !== 'akord'
+  if (p && !p.node.attrs.presah && druh !== 'akord' && nastroj !== 'text' && nastroj !== 'akord'
       && !(nastroj === 'naplast' && druh !== 'naplast')) ukaz.add('prvek');
   if (zvlastniVyber) {
     el('vybrany-akord').hidden = true;
@@ -2707,9 +2732,8 @@ function obnovKontext(state) {
       : `klik vloží ${{ obdelnik: 'malý obdélník', elipsa: 'malou elipsu', trojuhelnik: 'malý trojúhelník' }[naplast.druh]}, tažení větší${naplast.druh === 'trojuhelnik' ? '' : ` (se Shiftem ${naplast.druh === 'elipsa' ? 'kruh' : 'čtverec'})`} · Esc ukončí`);
   } else if (nastroj === 'text') napisPopis(popis, 'Nástroj Text', 'klik nebo tažení na straně vloží rámeček · Esc ukončí');
   else if (druh === 'akord') napisPopis(popis, `Akord ${sel.node.attrs.n || ''}`.trim(), 'tažením posunout (Alt drží znak, Shift jen vodorovně) · Delete smaže');
-  else if (druh === 'obrazek') napisPopis(popis, 'Obrázek', `${rozmer(sel.node.attrs)}${sel.node.attrs.zamceno ? '' : ' · přesun tažením, velikost za rohy, otočení kolečkem pod ním'} · pravé tlačítko nabídne další`);
-  else if (druh === 'podklad') napisPopis(popis, 'Podklad strany', 'leží vždy vespod, klik ho nevybere (jen Alt+klik) · Delete smaže');
-  else if (druh === 'naplast') napisPopis(popis, 'Náplast', `${rozmer(sel.node.attrs)}${sel.node.attrs.zamceno ? '' : ' · přesun tažením, velikost za úchyty, otočení kolečkem pod ní'} · pravé tlačítko nabídne další`);
+  else if (druh === 'obrazek') napisPopis(popis, sel.node.attrs.podklad ? 'Sken strany' : 'Obrázek', `${rozmer(sel.node.attrs)}${sel.node.attrs.zamceno ? ZAMCENY_POPIS : ' · přesun tažením, velikost za rohy, otočení kolečkem pod ním'} · pravé tlačítko nabídne další`);
+  else if (druh === 'naplast') napisPopis(popis, 'Náplast', `${rozmer(sel.node.attrs)}${sel.node.attrs.zamceno ? ZAMCENY_POPIS : ' · přesun tažením, velikost za úchyty, otočení kolečkem pod ní'} · pravé tlačítko nabídne další`);
   else if (druh === 'ramecek') napisPopis(popis, 'Rámeček', rozmer(sel.node.attrs));
   else if (druh === 'text') {
     const id = souhrnVyberu(state).styl;
@@ -2770,6 +2794,7 @@ function vyberMimoPrvky(state) {
 // ať klávesy (Delete) nesahají na prvek, který tam ProseMirror drží.
 function zrusVyber() {
   zvlastniVyber = 'nic';
+  vybranoAltem = null;
   vice?.zrus();
   cisloStrany.nastavVybrane(false);
   view.dom.blur();
@@ -2907,10 +2932,10 @@ function duplikuj() {
   if (zvlastniVyber === 'vice') { vice.duplikuj(); aktualizujListu(); return true; }
   const { state } = view;
   const p = prvekVyberu(state);
-  if (!p || p.node.attrs.podklad || p.node.attrs.presah) return false;
+  if (!p || p.node.attrs.presah) return false;
   const a = p.node.attrs;
-  // Kopie je odemčená - vzniká proto, aby se s ní hýbalo.
-  const kopie = p.node.type.create({ ...a, x: a.x + 5, y: a.y + 5, z: zNahore(state.doc), zamceno: false }, p.node.content, p.node.marks);
+  // Kopie je odemčená - vzniká proto, aby se s ní hýbalo (kopie skenu je obyčejný obrázek).
+  const kopie = p.node.type.create({ ...a, x: a.x + 5, y: a.y + 5, z: zNahore(state.doc), ...zmenaZamku(a, false) }, p.node.content, p.node.marks);
   const konec = state.doc.content.size;
   const tr = closeHistory(state.tr).insert(konec, kopie);
   tr.setSelection(kopie.type === N.ramecek ? TextSelection.near(tr.doc.resolve(konec + 1)) : NodeSelection.create(tr.doc, konec));
@@ -3000,7 +3025,7 @@ function napojPanelAkordu() {
   el('vice-smazat').addEventListener('click', () => smazVybrane());
   el('prvek-zamek').addEventListener('click', () => {
     const p = prvekVyberu(view.state);
-    if (p) zmenPrvek(p, { zamceno: !p.node.attrs.zamceno });
+    if (p) zmenPrvek(p, zmenaZamku(p.node.attrs, !p.node.attrs.zamceno));
     view.focus();
   });
   el('tvar-smazat-vse').addEventListener('click', () => {
@@ -3143,7 +3168,7 @@ stranka.addEventListener('pointerdown', (e) => {
   // Nástroj Náplast: klik na náplast ji vybere (a táhne), i když leží pod textem -
   // nekreslí přes ni novou.
   if (naplast && naplast.aktivni && !e.altKey) {
-    const tvar = pod.find((h) => h.node.type === N.tvar);
+    const tvar = pod.find((h) => h.node.type === N.tvar && !h.node.attrs.zamceno);    // přes zamčenou kreslí
     if (tvar && tvar.dom.prvekView) {
       e.stopImmediatePropagation();
       tvar.dom.prvekView.zacni(e, 'presun');
@@ -3151,12 +3176,15 @@ stranka.addEventListener('pointerdown', (e) => {
     return;
   }
   const vybrany = prvekVyberu(view.state);
-  const i = vybrany ? pod.findIndex((h) => h.index === vybrany.index) : -1;
+  const i = vybrany && !zvlastniVyber ? pod.findIndex((h) => h.index === vybrany.index) : -1;   // nic vybrané: ProseMirror výběr jen drží
   let volba = null, priKliku = null;
   if (e.altKey) {
-    volba = pod[(i < 0 ? 1 : i + 1) % pod.length];
+    // Bez výběru: prvek pod tím, na který by šel obyčejný klik - zamčený obrázek nebo
+    // náplast nahoře klik propouští, takže Alt+klik začne jím.
+    const prvni = pod[0].node.attrs.zamceno && pod[0].node.type !== N.ramecek ? 0 : 1;
+    volba = pod[(i < 0 ? prvni : i + 1) % pod.length];
     if (volba && volba.node.type !== N.ramecek) vybranoAltem = volba.pos;
-  } else if (i > 0 && vybranyAtom(view.state) && vybranoAltem === vybrany.pos) {
+  } else if (!zvlastniVyber && i > 0 && vybranyAtom(view.state) && vybranoAltem === vybrany.pos) {
     volba = pod[i];
     if (!naplast || !naplast.aktivni) priKliku = () => klikNaPrvek(pod[0], e);
   }
@@ -3230,9 +3258,8 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
     const sel = view.state.selection;
     if (!(sel instanceof NodeSelection && sel.from === h.pos)) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, h.pos)));
     for (const b of nabidka.querySelectorAll('[data-poradi]')) b.disabled = !poradiPoPrikazu(view.state.doc, h.index, b.dataset.poradi);
-    nabidka.querySelector('[data-akce="duplikovat"]').disabled = !!h.node.attrs.podklad || !!h.node.attrs.presah;
+    nabidka.querySelector('[data-akce="duplikovat"]').disabled = !!h.node.attrs.presah;
     nabidka.querySelector('[data-akce="smazat"]').disabled = !!h.node.attrs.zamceno;
-    nabidka.querySelector('[data-akce="zamek"]').hidden = !!h.node.attrs.podklad;
     nabidka.querySelector('.zamek-popis').textContent = h.node.attrs.zamceno ? 'Odemknout' : 'Zamknout';
     nabidka.hidden = false;
     const r = nabidka.getBoundingClientRect();
@@ -3247,7 +3274,7 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
       else if (b.dataset.akce === 'duplikovat') duplikuj();
       else if (b.dataset.akce === 'zamek') {
         const p = prvekVyberu(view.state);
-        if (p) zmenPrvek(p, { zamceno: !p.node.attrs.zamceno });
+        if (p) zmenPrvek(p, zmenaZamku(p.node.attrs, !p.node.attrs.zamceno));
         view.focus();
       } else if (b.dataset.akce === 'smazat' && view.state.selection instanceof NodeSelection && !view.state.selection.node.attrs.zamceno) {
         view.dispatch(view.state.tr.deleteSelection());

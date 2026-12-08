@@ -865,6 +865,8 @@
 </style>
 
   <script>
+    // Editor stran otevřený odsud se vrací sem, ne do výběru strany (vyber-strany.js).
+    try { sessionStorage.removeItem('navrh-zpet'); } catch (_) { /* jen pohodlí */ }
 
     const IMAGE_SIZE_LIMIT_BYTES = {{ upload_limit_bytes|int }};
     // Admin mode: this page manages the public "Naše zpěvníky" section

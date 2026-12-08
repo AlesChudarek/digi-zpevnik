@@ -1391,9 +1391,9 @@ kdo maže.
         - [X] kopie zpěvníku: „(kopie 2)“ místo „(kopie) (kopie)“
         - [ ] Zpět i pro změny stylů
         - [ ] píseň navržená v editoru stran do obsahu: nabídnout podle odstavce Název/Autor
-        - [ ] zapamatovat přiblížení při listování stranami
-        - [ ] odkaz „‹ Zpěvník“ v editoru stran: zpět tam, odkud uživatel přišel (výběr v liště)
-        - [ ] zamčené prvky propadají: klik projde skrz, Alt+klik vybere, přes ně jde přidávat
+        - [X] zapamatovat přiblížení při listování stranami
+        - [X] odkaz „‹ Zpěvník“ v editoru stran: zpět tam, odkud uživatel přišel (výběr v liště)
+        - [X] zamčené prvky propadají (obrázky a náplasti): klik projde skrz, Alt+klik vybere, přes ně jde přidávat
               (Aleš 8. 12.); podklad (sken) = obyčejný zamčený obrázek - teď s ním po
               Alt+kliku nejde nic dělat. Otevřené: zamčený textový rámeček (text jde psát)
 

@@ -1318,12 +1318,16 @@ def test_otoceni_a_zamek(page, jmeno):
     obr = J("(() => { const r = document.querySelector('.ps-obrazek.vybrany').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
     tahni(obr, 40, 30)
     ok('zamčený obrázek tažením nepohne', J(O)['x'] == b3['x'] and J(O)['y'] == b3['y'])
+    # Zamčený obrázek klik propouští - vybere ho Alt+klik.
+    page.keyboard.down('Alt'); page.mouse.click(*obr); page.keyboard.up('Alt')
+    ok('zamčený obrázek vybere Alt+klik', J("document.getElementById('navrh').dataset.vyber") == 'obrazek'
+       and J("navrhStrany.view.state.selection.node && navrhStrany.view.state.selection.node.attrs.zamceno") is True)
     page.keyboard.press('Delete')
     ok('Delete zamčený obrázek nesmaže a stavový řádek řekne proč', J(O) is not None and 'Zamčeno' in J("document.getElementById('navrh-popis').textContent"))
     page.keyboard.press(f'{MOD}+d')
     ok('duplikát zamčeného obrázku je odemčený', J("navrhStrany.view.state.selection.node.attrs.zamceno") is False)
     page.keyboard.press(f'{MOD}+z')
-    page.mouse.click(*obr)
+    page.keyboard.down('Alt'); page.mouse.click(*obr); page.keyboard.up('Alt')
     zamek = J("(() => { const r = document.querySelector('.ps-obrazek.vybrany .ps-zamek').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
     page.mouse.click(*zamek)
     ok('klik na zámek na prvku odemkne', J(O)['zamceno'] is False)
@@ -1497,6 +1501,73 @@ def test_lista_neposkoci(page):
     page.wait_for_timeout(200)
 
 
+def test_zamcene_propadaji(page):
+    """Zamčený obrázek a náplast (i sken strany) jsou pro klik průhledné: klik projde
+    skrz, obdélník se přes ně táhne, vybírá je Alt+klik. Sken je zamčený obrázek -
+    po odemčení obyčejný (jde smazat)."""
+    print('\n── zamčené prvky propadají ──')
+    J = page.evaluate
+    puvodni = J("navrhStrany.view.state.doc.toJSON()")
+    obr = J("(() => { let s; navrhStrany.view.state.doc.forEach(n => { if (!s && n.type.name === 'obrazek') s = n.attrs.src; }); return s; })()")
+    # Rámeček nahoře; pod ním zamčená náplast a uložený sken (bez zámku - starší strana).
+    J("""([o, src]) => { const v = navrhStrany.view;
+      const ram = o.content.find((n) => n.type === 'ramecek');
+      ram.attrs = { ...ram.attrs, x: 10, y: 10, w: 100, h: 60, otoceni: 0, zamceno: false, z: 2 };
+      const zdroj = { verze: 3, nastaveni: {}, obsah: { type: 'doc', content: [
+        { type: 'obrazek', attrs: { src, x: 0, y: 0, w: 148, h: 210, podklad: true, zamceno: false, z: 0 } },
+        ram, { type: 'tvar', attrs: { x: 20, y: 120, w: 40, h: 30, barva: '#cccccc', z: 3, zamceno: true } }] } };
+      const doc = navrhStrany.dokumentZeZdroje(zdroj);
+      v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, doc.content)); }""", [puvodni, obr])
+    page.keyboard.press('Escape')
+    page.wait_for_timeout(100)
+    vyber = lambda: J("document.getElementById('navrh').dataset.vyber")
+    A = "navrhStrany.view.state.doc.toJSON().content.map((n) => [n.type, !!n.attrs.podklad, !!n.attrs.zamceno])"
+    ok('starší uložený sken se otevře zamčený', J(A)[0] == ['obrazek', True, True], J(A))
+    k = J("navrhStrany.meritko()") * 96 / 25.4
+    st = J("(() => { const r = document.getElementById('stranka').getBoundingClientRect(); return [r.left, r.top]; })()")
+    bod = lambda x, y: (st[0] + x * k, st[1] + y * k)
+    page.mouse.click(*bod(40, 135))
+    ok('klik na zamčenou náplast projde skrz (nic nevybere)', vyber() == 'nic', vyber())
+    page.keyboard.down('Alt'); page.mouse.click(*bod(40, 135)); page.keyboard.up('Alt')
+    ok('Alt+klik zamčenou náplast vybere', vyber() == 'naplast', vyber())
+    page.keyboard.press('Escape')
+    # Obdélník začatý na zamčené náplasti (a skenu) vybírá dál - přes rámeček.
+    a, b = bod(30, 130), bod(60, 20)
+    page.mouse.move(*a); page.mouse.down(); page.mouse.move(b[0], b[1], steps=6); page.mouse.up()
+    page.wait_for_timeout(80)
+    ok('výběr obdélníkem jde táhnout i přes zamčené (rámeček se vybere)', vyber() == 'text', vyber())
+    page.keyboard.press('Escape')
+    # Sken: Alt+klik ho vybere, odemčení z něj udělá obyčejný obrázek, pak jde smazat.
+    page.keyboard.down('Alt'); page.mouse.click(*bod(130, 190)); page.keyboard.up('Alt')
+    ok('Alt+klik vybere sken strany', vyber() == 'obrazek' and J("document.getElementById('navrh-popis').textContent").startswith('Sken strany'),
+       (vyber(), J("document.getElementById('navrh-popis').textContent")))
+    page.keyboard.press('Delete')
+    ok('zamčený sken Delete nesmaže', len(J(A)) == 3)
+    page.click('#prvek-zamek')
+    ok('odemčený sken je obyčejný obrázek', J(A)[0] == ['obrazek', False, False], J(A))
+    page.keyboard.press('Delete')
+    ok('a jde smazat', [x[0] for x in J(A)] == ['ramecek', 'tvar'], J(A))
+    J("(o) => { const v = navrhStrany.view; v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, navrhStrany.schema.nodeFromJSON(o).content)); }", puvodni)
+    page.keyboard.press('Escape')
+
+
+def test_meritko_vydrzi(page):
+    """Ručně nastavené přiblížení vydrží nové načtení (listování stranami), Celá strana
+    ho zruší."""
+    print('\n── přiblížení při listování ──')
+    J = page.evaluate
+    page.click('[data-prikaz="vetsi"]'); page.click('[data-prikaz="vetsi"]')
+    m = J("navrhStrany.meritko()")
+    page.reload()
+    page.wait_for_function('window.navrhStrany && document.fonts.status === "loaded"', timeout=15000)
+    ok('ručně nastavené přiblížení vydrží načtení další strany', J("navrhStrany.meritko()") == m, (m, J("navrhStrany.meritko()")))
+    page.click('[data-prikaz="cela-strana"]')
+    cela = J("navrhStrany.meritko()")
+    page.reload()
+    page.wait_for_function('window.navrhStrany && document.fonts.status === "loaded"', timeout=15000)
+    ok('Celá strana ho zruší', J("navrhStrany.meritko()") == cela and cela != m, (cela, J("navrhStrany.meritko()")))
+
+
 def test_pristup(p, base):
     print("\n── přístup ──")
     br = p.chromium.launch()
@@ -1535,6 +1606,8 @@ def test_pristup(p, base):
     test_otoceni_a_zamek(page, 'chromium')
     test_vice_prvku(page)
     test_lista_neposkoci(page)
+    test_zamcene_propadaji(page)
+    test_meritko_vydrzi(page)
     page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
     page.wait_for_selector('#sablony-telo .sablona')
     ok('ukázka: okno Šablony jen se 3 šablonami pro všechny, bez ukládání vlastních',

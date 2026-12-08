@@ -431,7 +431,12 @@
 /* Vrstvy: z-index dává prvku jeho `z` (schema.js, stylPrvku). Podklad (sken) leží vždy
    vespod a klik ho nechytí - jen Alt+klik (navrh.js). */
 .ps-ramecek, .ps-obrazek, .ps-tvar { position: absolute; box-sizing: border-box; }
-.ps-podklad { pointer-events: none; }
+/* Zamčený obrázek a náplast (i sken strany) jsou pro klik průhledné - jako by tam nebyly:
+   klik projde na to pod nimi, výběr obdélníkem i nástroje fungují přes ně. Vybírá je
+   Alt+klik (navrh.js, prvkyPodBodem měří polohu, ne pointer-events). Zámek na vybraném
+   prvku jde stisknout. */
+.ps-obrazek.zamceny, .ps-obrazek.zamceny img, .ps-tvar.zamceny polygon { pointer-events: none; }
+.ps-obrazek.zamceny > .ps-zamek, .ps-tvar.zamceny > .ps-zamek { pointer-events: auto; }
 /* Plochu kreslí SVG uvnitř; obdélník kolem klikání nebere (prázdné rohy volného tvaru),
    jen samotný tvar. Obrys je tah SVG, ne outline (ten by obkreslil obdélník kolem). */
 .ps-tvar { pointer-events: none; }

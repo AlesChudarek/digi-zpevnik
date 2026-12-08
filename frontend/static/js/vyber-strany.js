@@ -114,6 +114,13 @@
       <a class="vs-strana vs-nova" href="${text(d.nova)}">
         <span class="vs-nahled">+</span><span class="vs-popis">Nová strana</span>
       </a></div>`;
+    // Strana otevřená z výběru (stránka Editor strany): odkaz zpět v editoru stran vede
+    // sem, ne do editoru zpěvníku. Moje zpěvníky ho při návštěvě zapomenou.
+    if (okno.naStrance) {
+      okno.telo.querySelectorAll('a.vs-strana').forEach((a) => a.addEventListener('click', () => {
+        try { sessionStorage.setItem('navrh-zpet', '/editor-strany?zpevnik=' + encodeURIComponent(id)); } catch (_) { /* jen pohodlí */ }
+      }));
+    }
   }
 
   window.VyberStrany = {

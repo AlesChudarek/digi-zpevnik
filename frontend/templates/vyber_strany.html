@@ -7,7 +7,9 @@
 <div class="vs-stranka" id="vyber-strany"></div>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    window.VyberStrany.otevri({ misto: document.getElementById('vyber-strany') });
+    // ?zpevnik=: rovnou strany zpěvníku (návrat z editoru stran, viz vyber-strany.js).
+    const zpevnik = new URLSearchParams(location.search).get('zpevnik');
+    window.VyberStrany.otevri({ misto: document.getElementById('vyber-strany'), zpevnik });
   });
 </script>
 {% endblock %}

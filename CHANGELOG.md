@@ -12,6 +12,18 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.5.0 · 8. 12. 2026
+
+Zamčené prvky nepřekážejí.
+
+- Zamčený obrázek a náplast jsou pro klik průhledné: klik projde skrz, výběr obdélníkem
+  i nástroje fungují přes ně. Vybírá je Alt+klik.
+- Sken strany je obyčejný zamčený obrázek - po odemčení jde posunout, zvětšit, smazat
+  nebo duplikovat.
+- Ručně nastavené přiblížení vydrží listování stranami.
+- Strana otevřená přes Editor strany v liště se odkazem zpět vrátí do výběru stran,
+  ne do editoru zpěvníku.
+
 ## 3.4.2 · 8. 12. 2026
 
 Opravy v editoru stran podle zkušebního proklikání.

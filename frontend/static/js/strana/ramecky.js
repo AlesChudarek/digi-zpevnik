@@ -9,7 +9,7 @@
 // jen styl a teprve při puštění jde jedna transakce - celý přesun vrátí jedno „Zpět“.
 
 import { closeHistory, TextSelection, NodeSelection } from 'prosemirror';
-import { bodyTvaru, zNahore } from './schema.js';
+import { bodyTvaru, zNahore, zmenaZamku } from './schema.js';
 
 const MM_NA_PX = 96 / 25.4;
 const MIN_MM = 8;
@@ -321,7 +321,7 @@ export class PrvekView {
   }
 
   nastavZamek(zamknout) {
-    this.zapis({ ...this.node.attrs, zamceno: !!zamknout });
+    this.zapis({ ...this.node.attrs, ...zmenaZamku(this.node.attrs, !!zamknout) });
   }
 
   // priKliku: co udělat místo výběru, když se nepohnulo (klik, ne tah).

@@ -686,6 +686,28 @@ def main():
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
             page.close()
 
+            print("\n── Odkaz zpět podle toho, odkud se přišlo ──")
+            page, chyby = prihlas(br, base, EMAIL3)
+            page.goto(base + "/editor-strany")
+            page.click(f"#vyber-strany [data-zpevnik='{ZPEVNIK}']")
+            page.wait_for_selector("#vyber-strany a.vs-strana[data-strana]")
+            page.click("#vyber-strany a.vs-strana[data-strana]")
+            page.wait_for_url(re.compile(r"/editor-strany/\d+$"), timeout=15000)
+            editor_stran(page)
+            ok("strana z výběru: odkaz zpět vede na výběr stran zpěvníku",
+               page.get_attribute("#zpet-do-zpevniku", "href") == f"/editor-strany?zpevnik={ZPEVNIK}", page.get_attribute("#zpet-do-zpevniku", "href"))
+            adresa = page.url
+            page.click("#zpet-do-zpevniku")
+            page.wait_for_selector("#vyber-strany .vs-strany", timeout=10000)
+            ok("a výběr ukáže rovnou strany toho zpěvníku", "zpevnik=" in page.url and page.is_visible("#vyber-strany .vs-strany"), page.url)
+            page.goto(base + "/my-songbooks")
+            page.goto(adresa)
+            editor_stran(page)
+            ok("přes Moje zpěvníky vede odkaz zpět do editoru zpěvníku", "my-songbooks" in (page.get_attribute("#zpet-do-zpevniku", "href") or ""),
+               page.get_attribute("#zpet-do-zpevniku", "href"))
+            ok("bez chyb JavaScriptu", not chyby, chyby[:3])
+            page.close()
+
             print("\n── Šablony ──")
             page, chyby = prihlas(br, base, EMAIL3)
             with A.app.app_context():
