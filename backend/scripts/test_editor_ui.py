@@ -751,14 +751,21 @@ def main():
         zkontroluj(min(d["width"], d["height"]) >= 36, "držadlo dlaždice je na prst dost velké",
                    f"{d['width']:.0f}×{d['height']:.0f}")
         x, y = d["x"] + d["width"] / 2, d["y"] + d["height"] / 2
+        # Pořadí řídí střed tažené dlaždice, ne prst: držadlo je vlevo nahoře, takže prst
+        # musí skončit o tolik víc vlevo, aby střed dlaždice padl do levé půlky první.
+        karta = dp.locator(f'.songbook-card[data-book-id="{pred[-1]}"]').bounding_box()
+        posun_x = karta["x"] + karta["width"] / 2 - x
+        # Místo první dlaždice změřit předem (v souřadnicích dokumentu): cestou nahoru už
+        # tažená dlaždice ostatní odsune a první by se měřila až na jiném místě.
+        cil = dp.locator(f'.songbook-card[data-book-id="{pred[0]}"]').bounding_box()
+        cil_y = cil["y"] + dp.evaluate("window.scrollY") + cil["height"] / 2
         prst("touchStart", x, y)
         # Nahoru k okraji a podržet, až stránka dojede nahoru; pak na levou půlku první
         for krok in range(1, 11):
             prst("touchMove", x, y + (10 - y) * krok / 10)
             dp.wait_for_timeout(30)
         dp.wait_for_function("() => window.scrollY === 0", timeout=8000)
-        prvni = dp.locator(f'.songbook-card[data-book-id="{pred[0]}"]').bounding_box()
-        prst("touchMove", prvni["x"] + 10, prvni["y"] + prvni["height"] / 2)
+        prst("touchMove", cil["x"] + cil["width"] * 0.25 - posun_x, cil_y)
         dp.wait_for_timeout(400)
         prst("touchEnd")
         dp.wait_for_timeout(500)

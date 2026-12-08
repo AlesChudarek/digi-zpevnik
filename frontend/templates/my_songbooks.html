@@ -312,7 +312,7 @@
       <label class="share-volba">
         <input type="radio" name="share-druh" value="kopie">
         <span class="share-volba-nadpis">Poslat kopii</span>
-        <span class="share-volba-popis">Příjemce dostane samostatnou kopii. Další úpravy originálu ani kopie se navzájem neprojeví.</span>
+        <span class="share-volba-popis">Příjemce dostane samostatnou kopii zpěvníku, jak bude vypadat ve chvíli přijetí pozvánky. Pak už se úpravy originálu ani kopie navzájem neprojeví.</span>
       </label>
       <label class="share-volba" id="share-druh-spolecny">
         <input type="radio" name="share-druh" value="spolecny">
@@ -745,6 +745,7 @@
               <input type="text" id="hex-col" value="#ffffff" maxlength="7" style="padding:6px 8px; border-radius:8px; border:1px solid #cfe6d3;">
               <div id="col-preview" style="width:28px; height:28px; border-radius:6px; border:1px solid #cfe6d3; background:#ffffff;"></div>
             </div>
+            <p class="pole-chyba" id="hex-chyba" role="alert" hidden></p>
           </div>
         </div>
       </div>
@@ -761,6 +762,7 @@
             <button type="button" class="napoveda-znak" aria-label="Co to znamená"
                     data-napoveda="Číslo vytištěné na první straně obsahu. Některé zpěvníky číslují už od titulní strany a první píseň je pak na straně 3.">i</button>
           </label>
+          <p class="pole-chyba" id="es-prvni-chyba" role="alert" hidden></p>
         </div>
         <p class="es-zprava" id="es-zprava" hidden></p>
         <p class="es-prazdno" id="es-prazdno">Zpěvník zatím nemá žádnou stranu.</p>
@@ -857,6 +859,10 @@
   @media (pointer: coarse) {
     .dz-clear { width: 40px; height: 40px; }
     #cover-color-tools input[type="number"], #hex-col { padding-top: 9px !important; padding-bottom: 9px !important; }
+    /* Chybné pole (chybyPoli): červený okraj a text pod polem. */
+    #hex-col.chybne, #es-prvni.chybne { border-color: var(--panel-error, #b3261e) !important; }
+    .pole-chyba { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: var(--panel-error, #b3261e); }
+    .pole-chyba[hidden] { display: none; }
     /* Jezdec posuvníku barvy 14 px je na prst moc malý */
     #cover-color-tools input[type="range"] { height: 32px; }
     #cover-color-tools input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; }
@@ -967,6 +973,21 @@
       if (spinner) spinner.classList.remove('active');
       return true;
     }
+    // Neověřená adresa: založit, duplikovat, stáhnout ani vytisknout zpěvník nejde (server
+    // to odmítne). Říct to hned po kliknutí, ne až po vyplnění celého okna při Uložit.
+    {% if current_user.is_authenticated and not current_user.email_verified %}
+    document.addEventListener('click', (e) => {
+      const cil = e.target.closest && e.target.closest('.add-card, .btn-kopie, .btn-download, .btn-tisk');
+      if (!cil) return;
+      e.preventDefault();
+      e.stopPropagation();
+      document.querySelectorAll('.akce-nabidka').forEach(n => { n.hidden = true; });
+      document.querySelectorAll('.akce-spoustec').forEach(b => b.setAttribute('aria-expanded', 'false'));
+      document.querySelectorAll('.songbook-card.akce-otevrene').forEach(k => k.classList.remove('akce-otevrene'));
+      oznam('Zakládat, duplikovat, stahovat a tisknout zpěvníky jde po ověření e-mailové adresy - odkaz přišel e-mailem, nový jde poslat z pruhu nahoře.',
+            { druh: 'info', nadpis: 'Nejdřív ověřit e-mail' });
+    }, true);
+    {% endif %}
     // Open modal from the add-card
     document.addEventListener('DOMContentLoaded', () => {
       const addCard = document.querySelector('.add-card');
@@ -1389,7 +1410,29 @@ function openCreateModal() {
     // struktura a obálky.
     function zmenyOkna() { return !!createDirty || EditorStran.zmeneno(); }
     // Uložit jde i bez změny, když se zakládá zpěvník pro editor strany (?pak=navrh).
-    function lzeUlozit() { return zmenyOkna() || !!window.__poZalozeniNavrh; }
+    // Chybné pole (barva obálky, číslo první strany): červeně s textem u pole, a Uložit
+    // nejde - dřív se chybná hodnota tiše zahodila a uložilo se něco jiného.
+    function chybyPoli() {
+      const chyby = [];
+      const hex = document.getElementById('hex-col');
+      const hexChyba = hex && !/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex.value.trim())
+        ? 'Barva musí být ve tvaru #RRGGBB, třeba #5710e1.' : '';
+      const prvni = document.getElementById('es-prvni');
+      const n = prvni ? Number(prvni.value) : 1;
+      const prvniChyba = prvni && !(Number.isInteger(n) && n >= 1 && n <= 9999)
+        ? 'Číslo první strany musí být celé číslo od 1 do 9999.' : '';
+      [[hex, 'hex-chyba', hexChyba], [prvni, 'es-prvni-chyba', prvniChyba]].forEach(([pole, id, text]) => {
+        const p = document.getElementById(id);
+        if (!pole || !p) return;
+        pole.classList.toggle('chybne', !!text);
+        pole.setAttribute('aria-invalid', text ? 'true' : 'false');
+        p.textContent = text;
+        p.hidden = !text;
+        if (text) chyby.push(text);
+      });
+      return chyby;
+    }
+    function lzeUlozit() { return !chybyPoli().length && (zmenyOkna() || !!window.__poZalozeniNavrh); }
 
     // Odchod z webu (zavření záložky, jiná adresa, obnovení) s neuloženým editorem
     // zpěvníku: upozornění prohlížeče - vlastní okno tam prohlížeč nedovolí. Odchody, které
@@ -1406,7 +1449,7 @@ function openCreateModal() {
       nbSaveTopBtn.classList.toggle('bez-zmen', !zmeny);
       nbSaveTopBtn.setAttribute('aria-disabled', zmeny ? 'false' : 'true');
       if (zmeny) nbSaveTopBtn.removeAttribute('data-napoveda');
-      else nbSaveTopBtn.setAttribute('data-napoveda', 'Zatím není co uložit');
+      else nbSaveTopBtn.setAttribute('data-napoveda', chybyPoli().length ? 'Nejdřív opravit pole vyznačená červeně' : 'Zatím není co uložit');
     }
     // Změna může přijít odkudkoli z okna (název, barva, obálka, strany), proto se stav
     // tlačítka obnoví po každé akci v něm. Po vyhodnocení akce, ne před ním.
@@ -1418,6 +1461,11 @@ function openCreateModal() {
     // Po úspěchu nechá tlačítka ve stavu „ukládá se“ - vždycky následuje odchod ze stránky.
     async function ulozZpevnik() {
       if (nbCreateBtn.dataset.loading === '1') return null;
+      const chybne = chybyPoli();
+      if (chybne.length) {
+        oznam(chybne.join(' '), { druh: 'varovani', nadpis: 'Zpěvník zatím nejde uložit' });
+        return null;
+      }
       const popisek = EditorStran.nahrava() ? 'Nahrávají se strany…' : 'Ukládá se…';
       toggleButtonLoading(nbCreateBtn, null, true, popisek);
       toggleButtonLoading(nbSaveTopBtn, nbSaveTopSpinner, true, popisek);
@@ -1654,6 +1702,9 @@ function openCreateModal() {
       box.hidden = !pratele.length;
     }
 
+    // Po zrušení pozvánky se seznam posune a další „Zrušit“ skočí pod kurzor - dvojklik
+    // by zrušil dvě. Tlačítka proto chvíli po zrušení nereagují (jako Doplnit akordy).
+    let zrusenoV = 0;
     async function nactiCleny(id) {
       const box = document.getElementById('share-clenove');
       box.hidden = true;
@@ -1708,13 +1759,19 @@ function openCreateModal() {
             b.type = 'button';
             b.className = 'btn';
             b.textContent = 'Zrušit pozvánku';
+            const zbyva = 700 - (Date.now() - zrusenoV);
+            if (zbyva > 0) { b.disabled = true; setTimeout(() => { b.disabled = false; }, zbyva); }
             b.addEventListener('click', async () => {
+              if (Date.now() - zrusenoV < 700) return;
+              zrusenoV = Date.now();
+              b.disabled = true;
               try {
                 const res = await fetch(`/api/zpevnik/${encodeURIComponent(id)}/pozvanky/${p.id}/zrusit`, { method: 'POST' });
                 const d = await res.json().catch(() => ({}));
                 if (!res.ok || !d.ok) setShareFeedback(d.error || 'Pozvánku se nepodařilo zrušit.', 'error');
                 else setShareFeedback(`Pozvánka pro ${p.jmeno} je zrušená.`, 'success');
               } catch (_) { setShareFeedback('Server neodpověděl. Příčinou bývá výpadek připojení.', 'error'); }
+              zrusenoV = Date.now();   // prodleva platí od chvíle, kdy se seznam posune
               nactiCleny(id);
             });
             radek.append(jmeno, b);

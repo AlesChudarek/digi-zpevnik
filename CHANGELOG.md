@@ -12,6 +12,21 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.7.1 · 8. 12. 2026
+
+Opravy podle dalšího zkušebního proklikání.
+
+- Editor zpěvníku: chybná barva obálky nebo číslo první strany se ukáže červeně u pole
+  a zpěvník se s ní neuloží (dřív se tiše zahodila). Šipky ↑ u první a ↓ u poslední
+  strany jsou vypnuté.
+- Bez ověřeného e-mailu řekne Přidat zpěvník, Duplikovat, Stáhnout i Tisk hned, že to
+  zatím nejde - ne až po vyplnění celého okna.
+- Editor stran na Macu ukazuje zkratky s ⌘. Nová šablona dostane název „Šablona N“.
+- Čtečka: dvojstrana na menší obrazovce už nezajíždí pod tlačítka vpravo.
+- Drobnosti: upozornění na cizí zpěvník správně počítá spoluautory, rušení pozvánek
+  dvojklikem nezruší dvě, okno Sdílet říká, kdy kopie vzniká, výběr zpěvníku ve čtečce
+  označí sdílené.
+
 ## 3.7.0 · 8. 12. 2026
 
 Méně opakovaných dotazů a pozvánky jde vzít zpět.

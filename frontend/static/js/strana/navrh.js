@@ -211,6 +211,20 @@ document.head.appendChild(stylyStrany);
 
 const el = (id) => document.getElementById(id);
 const koren = el('navrh');
+// Zkratky v nápovědách a nabídkách jsou psané pro Windows (Ctrl). Na Macu se mačká ⌘
+// (ProseMirror „Mod“) a Znovu je ⌘⇧Z - přepsat, ať nápověda sedí na klávesnici.
+if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+  const naMac = (t) => t.replace('Ctrl+Y', '⌘⇧Z').replace(/Ctrl/g, '⌘');
+  // Poznámka „Na Macu místo Ctrl ⌘ a místo Alt ⌥“: Ctrl už je přepsaný, zbývá Alt.
+  koren.querySelectorAll('.poznamka').forEach((p) => { if (p.textContent.includes('Na Macu')) p.innerHTML = 'Místo <kbd>Alt</kbd> je na Macu <kbd>⌥</kbd>.'; });
+  koren.querySelectorAll('kbd').forEach((k) => { if (k.textContent.includes('Ctrl')) k.textContent = naMac(k.textContent); });
+  koren.querySelectorAll('[data-napoveda*="Ctrl"]').forEach((e) => { e.dataset.napoveda = naMac(e.dataset.napoveda); });
+  koren.querySelectorAll('dd').forEach((d) => {
+    // „<kbd>Ctrl</kbd>+<kbd>Y</kbd>“ jsou dva prvky: Znovu na Macu je ⌘⇧Z.
+    const k = [...d.querySelectorAll('kbd')];
+    k.forEach((a, i) => { if (a.textContent === '⌘' && k[i + 1]?.textContent === 'Y') { k[i + 1].textContent = 'Shift'; k[i + 1].insertAdjacentHTML('afterend', '+<kbd>Z</kbd>'); } });
+  });
+}
 const obal = el('stranka-obal');
 const stranka = el('stranka');
 const format = () => FORMATY[nastaveni.format] || FORMATY.A5;
@@ -2011,11 +2025,21 @@ async function otevriUlozeniSablony() {
   if (!KONTEXT || UKAZKA) return;
   const okno = el('okno-ulozit-sablonu');
   el('sablona-chyba').hidden = true;
-  el('sablona-nazev').value = KONTEXT.nazev || 'Moje šablona';
+  // Výchozí název „Šablona N“ (první volné číslo), ne název zpěvníku - šablona je
+  // rozvržení, které se použije i jinde.
+  const pole = el('sablona-nazev');
+  pole.value = 'Šablona';
   okno.hidden = false;
-  el('sablona-nazev').focus();
-  el('sablona-nazev').select();
+  pole.focus();
+  pole.select();
   const vlastni = await nactiSablony(true);
+  if (pole.value === 'Šablona') {
+    const jmena = new Set(vlastni.map((s) => s.nazev));
+    let n = vlastni.length + 1;
+    while (jmena.has(`Šablona ${n}`)) n += 1;
+    pole.value = `Šablona ${n}`;
+    if (document.activeElement === pole) pole.select();
+  }
   const plno = vlastni.length >= maxSablon;
   el('sablona-limit').textContent = plno
     ? `Vlastních šablon je už ${maxSablon} z ${maxSablon}. Další půjde uložit po smazání některé (Šablona… v liště strany).`
@@ -2043,7 +2067,7 @@ async function ulozSablonu(e) {
     (vlastniSablony = vlastniSablony || []).push(d.sablona);
     vyplnStart();
     el('okno-ulozit-sablonu').hidden = true;
-    kratkaZprava('Šablona uložená', d.vynechano ? `${nazev} · sken strany do šablony nepatří, vynechal se` : `${nazev} · najdete ji pod Šablona…`);
+    kratkaZprava('Šablona uložená', d.vynechano ? `${nazev} · sken strany do šablony nepatří, vynechal se` : `${nazev} · je pod Šablona…`);
     view.focus();
   } catch (err) {
     chyba.textContent = String(err.message || err);

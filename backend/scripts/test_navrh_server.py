@@ -267,7 +267,9 @@ def main():
         A.db.session.add(A.UserSongbookAccess(user_id=3, songbook_id="test-navrh-cizi", permission="edit"))
         A.db.session.commit()
     k = kontext(premium, f"/editor-strany/{cizi_strana}")
-    ok("společné úpravy: také cizí, i s počtem upravujících", k and k["cizi"] and k["clenu"] == 1, k and k.get("clenu"))
+    ok("společné úpravy: také cizí; spoluautor sám sebe mezi další nepočítá", k and k["cizi"] and k["clenu"] == 0, k and k.get("clenu"))
+    k = kontext(admin, f"/editor-strany/{cizi_strana}")
+    ok("admin vidí jednoho dalšího spoluautora", k and k["clenu"] == 1, k and k.get("clenu"))
     k = kontext(premium, f"/editor-strany/nova?zpevnik=test-navrh-ed&za=0")
     ok("ve vlastním zpěvníku se nic nehlásí", k and not k["cizi"], k and k.get("cizi"))
     with A.app.app_context():

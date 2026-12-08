@@ -741,8 +741,13 @@
     for (var i = od; i <= k; i++) vnitrek.appendChild(vykresliStranu(strany[i], i));
     li.appendChild(vnitrek);
     var akce = el('div', 'es-akce');
-    akce.appendChild(tlacitko('es-nahoru', '↑', 'Posunout výš'));
-    akce.appendChild(tlacitko('es-dolu', '↓', 'Posunout níž'));
+    var nahoru = tlacitko('es-nahoru', '↑', 'Posunout výš');
+    var dolu = tlacitko('es-dolu', '↓', 'Posunout níž');
+    // První blok výš a poslední níž nejde - šipka je vypnutá, ne mrtvá.
+    nahoru.disabled = od === 0;
+    dolu.disabled = k >= strany.length - 1;
+    akce.appendChild(nahoru);
+    akce.appendChild(dolu);
     li.appendChild(akce);
     return li;
   }

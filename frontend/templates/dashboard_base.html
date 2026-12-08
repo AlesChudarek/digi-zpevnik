@@ -844,7 +844,7 @@
         : n >= 2 && n <= 4 ? ` a společně ho upravují ${n} další spoluautoři`
         : n ? ` a společně ho upravuje ${n} dalších spoluautorů` : '';
       const volby = { zapamatovat: 'Pro tento zpěvník se už neptat' };
-      const ok = await window.showConfirm(`Zpěvník patří uživateli ${info.vlastnik}${dalsi}. Změna se projeví u nich.`,
+      const ok = await window.showConfirm(`Zpěvník patří uživateli ${info.vlastnik}${dalsi}. Změna se projeví ${n ? 'u všech' : 'i u vlastníka'}.`,
         'Uložit cizí zpěvník', volby);
       if (ok && volby.zapamatovano) window.neptatSe.uloz(zpevnik, 'cizi');
       return ok;

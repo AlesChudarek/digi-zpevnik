@@ -1433,4 +1433,39 @@ kdo maže.
         - ověřeno, není chyba (starý server): Přidat píseň padá / panel Píseň chybí / POST
           …/pisne 404; „Můj zpěvník (kopie)“ dvakrát; „Klikni nebo přetáhni“ v okně zpěvníku
 
+      - **Třetí test Claudem v Chromu (8. 12., zase částečně starý server)** - roztříděno:
+        - [X] čtečka při 1126 px: pravá strana dvojstrany 7 px pod přepínačem režimu (z 1. kola,
+              tehdy přehlédnuté) → dvojstrana se vejde mezi tlačítka
+        - [X] cizí zpěvník u spoluautora: „a 1 další spoluautor“ počítal i jeho samotného
+        - [X] Zrušit pozvánku: po zrušení skočí další tlačítko pod kurzor → 700 ms prodleva
+        - [X] zkratky v editoru stran na Macu ⌘ místo Ctrl (nápovědy, nabídky, Znovu ⌘⇧Z)
+        - [X] Uložit jako šablonu: výchozí název „Šablona N“ místo názvu zpěvníku
+        - [X] editor zpěvníku: chybná barva (#zzz) a číslo první strany (-5) se tiše zahodily
+              → červeně u pole, Uložit nejde; ↑ u prvního a ↓ u posledního bloku vypnuté
+        - [X] neověřený e-mail: Přidat zpěvník / Duplikovat / Stáhnout / Tisk to řeknou hned
+        - [X] okno Sdílet: kopie vzniká při přijetí (věta v popisu volby; záměr modelu Pozvanka)
+        - [X] čtečka → přidat píseň: „(sdílený)“ u zpěvníku jako v Hledat
+        - [-] dvojstrana v editoru stran při 70-90 % „nejde posunout“ - jde (kolečko/trackpad
+              do strany); tažením plochy ne → nápad níž
+        - [-] Esc v editoru zpěvníku s fokusem na ↑/↓ nejdřív zavře nápovědu - záměr
+        - [-] veřejná píseň bez vysvětlení, proč nejde přejmenovat - nápověda při najetí už je
+        - [ ] Tab v poli akordu skočí na další akord, Claude čekal další slabiku k vložení
+        - [ ] Hledat: legenda k barvám řádků (barva zpěvníku); formulář jen přes 2/3 šířky;
+              záložka Zpětná vazba překrývá poslední sloupec (~1150 px)
+        - [ ] lišta se schová do hamburgeru už při ~1150 px, i když by se vešla - ověřit
+        - [ ] úchyt otočení rámečku leží přes lištu sousedního rámečku (Píseň ve dvou sloupcích)
+        - [ ] nápad: posouvání plochy editoru stran tažením (mezerník + tah)
+        - [ ] k rozhodnutí: náplast je výchozí bílá - na bílé straně po odznačení neviditelná
+              (tečkovaný obrys jen v editoru? barva pipetou z místa pod ní?)
+        - [ ] k rozhodnutí: čtečka/Hledat → přidat píseň zkopíruje celou stranu, ale do obsahu
+              jen tu jednu píseň (Malá chajda na téže straně chybí) - přenést všechny písně
+              strany, nebo se zeptat?
+        - [ ] po přidání písně do zpěvníku (čtečka, Hledat) žádné potvrzení; v obsahu čtečky
+              chybí znak, že píseň už ve vlastním zpěvníku je
+        - [ ] k rozhodnutí: řazení zpěvníků jen za úchyt ≡ (objeví se po najetí) - táhnout
+              za celou kartu?
+        - [ ] ukázka editoru stran pro účty bez prémia: jak prémium získat (odkaz/kontakt)
+        - ověřeno, starý server: Zrušit pozvánku chybí, menu pod oknem, „(private)“ a filtr
+          v Hledat, potvrdCiziZpevnik is not a function
+
 ## Rucne pridane - pokud tohle cte llm, prepis todo pod timto nadpisem do spravne kategorie

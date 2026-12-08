@@ -3000,7 +3000,9 @@ def _cizi_zpevnik(sb):
     return {
         'cizi': bool(vlastnik and vlastnik.id != current_user.id and not sb.is_public),
         'vlastnik': jmeno_uzivatele(vlastnik) if vlastnik else None,
-        'clenu': UserSongbookAccess.query.filter_by(songbook_id=sb.id).count(),
+        # Spoluautoři kromě toho, kdo ukládá - spoluautor sám sebe za „dalšího“ nepočítá.
+        'clenu': UserSongbookAccess.query.filter(UserSongbookAccess.songbook_id == sb.id,
+                                                 UserSongbookAccess.user_id != current_user.id).count(),
     }
 
 

@@ -17,6 +17,7 @@
 
 .es-zahlavi { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .es-zahlavi h3 { margin: 0; }
+.es-zahlavi .pole-chyba { flex-basis: 100%; text-align: right; margin-top: -6px; }
 .es-prvni { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .es-prvni input { width: 72px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--muted-border, #dbeadf); background: #fff; color: var(--brand-dark, #1b5e20); }
 
@@ -139,6 +140,7 @@ body.tahne-se, body.tahne-se * { cursor: grabbing !important; user-select: none;
   flex: 0 0 auto;
 }
 .es-odebrat, .es-odebrat-pisen { color: var(--es-chyba, #b3261e); }
+.es-akce button:disabled { opacity: 0.35; cursor: default; }
 
 /* Vložení mezi bloky: na myši se ukáže při najetí, na dotyku je vidět pořád.
    Uvnitř bloku se nevkládá - tam jsou strany spojené. */

@@ -1373,7 +1373,7 @@
               items.forEach(it => {
                 const b = document.createElement('button'); b.className = 'sb-picker-item';
                 const dot = document.createElement('span'); dot.className = 'sb-color-dot'; dot.style.background = it.color || '#ffffff';
-                const label = document.createElement('span'); label.textContent = it.title;
+                const label = document.createElement('span'); label.textContent = it.title + (it.owned ? '' : ' (sdílený)');
                 b.appendChild(dot); b.appendChild(label);
                 const bg = lightenHex(it.color || '#ffffff', 88); b.style.background = bg;
                 if (it.has_song) { b.classList.add('disabled'); b.setAttribute('aria-disabled','true'); b.setAttribute('data-napoveda','Písnička je již ve zpěvníku'); }
@@ -1737,7 +1737,17 @@ async function fitDoublePageToViewport() {
   // the first turn.
   const baselineBase = doublePageBaseWidth();
   const baselineW = 2 * baselineBase + pageGapFor(baselineBase);
-  const usableW = availableViewerWidth() - viewerChromeWidth();
+  let usableW = availableViewerWidth() - viewerChromeWidth();
+  // Plovoucí tlačítka vpravo (režim, obsah, stažení) visí nad plochou: na širší obrazovce
+  // dvojstrana na střed nesmí dosáhnout pod ně (při 1126 px přečnívala pravá strana
+  // o 7 px pod přepínač režimu). Na telefonu se tlačítka schovávají, tam se nehlídá.
+  const tlacitka = document.querySelector('.mode-buttons');
+  if (tlacitka && window.innerWidth > 900 && tlacitka.offsetWidth) {
+    const w = wrapper.getBoundingClientRect();
+    const stred = w.left + w.width / 2;
+    const doTlacitek = 2 * (tlacitka.getBoundingClientRect().left - 12 - stred);
+    if (doTlacitek > usableW * 0.6) usableW = Math.min(usableW, doTlacitek);
+  }
   const widthZoom = usableW / Math.max(1, baselineW);
 
   // Clamp between 0.25 and 4.0
