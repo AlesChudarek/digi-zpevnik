@@ -149,7 +149,7 @@
 
     .navbar a {
       color: var(--brand-contrast);
-      margin: 0 15px;
+      margin: 0 6px;
       text-decoration: none;
       font-weight: bold;
       padding: 8px 15px;
@@ -158,32 +158,27 @@
       display: inline-block;
     }
 
-    /* velke tlacitko v menu */
+    /* Naše zpěvníky: nejdůležitější odkaz - jemná výplň bez rámečku (Aleš 9. 12.). */
     .navbar a.highlight {
-      background-color: #ffffff33;
-      border: 2px solid var(--brand-contrast);
+      background-color: #ffffff26;
       border-radius: 8px;
       color: var(--brand-contrast);
     }
 
-    /* Stránka, na které uživatel je: tlustá čára pod textem. */
+    /* Stránka, na které uživatel je: rámeček (dřív patřil Našim zpěvníkům). */
     .navbar a[aria-current="page"] {
-      text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px;
+      background-color: #ffffff33;
+      border-color: var(--brand-contrast);
     }
 
     .navbar .right {
       margin-left: auto;
-      padding-right: 100px;
+      /* Místo pro šipku na skrytí lišty (33 px) vpravo. Dřív 100 px - lišta se kvůli
+         tomu přepínala na burger už pod ~1240 px (Aleš 9. 12.: zkusit méně). */
+      padding-right: 56px;
       display: flex;
       align-items: center;
       gap: 10px;
-    }
-
-    /* 100px of padding pushed the flex line past the window between roughly 769 and
-       1000px wide, which let the whole page be dragged sideways. Still enough room
-       for the bar-hiding arrow. Must stay above the 768px rule to not beat it. */
-    @media (max-width: 1024px) {
-      .navbar .right { padding-right: 56px; }
     }
 
     @media (max-width: 768px) {
@@ -439,7 +434,8 @@
     html.lista-uzka .navbar.menu-open .nav-links {
       display: flex;
       flex-direction: column;
-      align-items: stretch;
+      /* Rámeček aktuální stránky jen kolem textu, ne přes celý řádek. */
+      align-items: flex-start;
     }
     html.lista-uzka .navbar.menu-open .nav-links a {
       margin: 2px 0;
@@ -489,8 +485,8 @@
     <div class="left-group">
       <img class="brand-logo" src="{{ static_bust('img/logo/handicao_zlin.svg') }}" alt="Handicap Zlín" onclick="window.location.href='{{ url_for('dashboard') }}'" />
       <div class="nav-links">
-        {# Stránka, na které uživatel je: podtržení (aria-current). Naše zpěvníky mají navíc
-           rámeček napořád - jsou nejdůležitější (Aleš 9. 12.), vybraná ale nejsou. #}
+        {# Stránka, na které uživatel je: rámeček (aria-current). Naše zpěvníky mají navíc
+           výplň napořád - jsou nejdůležitější (Aleš 9. 12.), vybrané ale nejsou. #}
         {% set ep = request.endpoint or '' %}
         {% macro aktualni(podminka) %}{% if podminka %} aria-current="page"{% endif %}{% endmacro %}
         <a href="{{ url_for('public_songbooks') }}" class="highlight"{{ aktualni(ep in ('public_songbooks', 'manage_public_songbooks')) }}>Naše zpěvníky</a>

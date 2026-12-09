@@ -12,6 +12,11 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.8.1 · 9. 12. 2026
+
+- Lišta webu: aktuální stránka v rámečku, Naše zpěvníky s jemnou výplní. Odkazy se
+  vejdou i do užšího okna, menu se schová až pod ~1120 px.
+
 ## 3.8.0 · 9. 12. 2026
 
 Souběžné úpravy bez ztracené práce.
