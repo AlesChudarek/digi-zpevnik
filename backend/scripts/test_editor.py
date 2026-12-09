@@ -139,8 +139,11 @@ def main():
     zkontroluj(s[4][1] is None and s[4][3] == [], "prázdná strana nemá obrázek", s[4])
     toc = u3.get(f"/api/songbook/{novy}/toc").get_json()["pages"]
     zkontroluj([(t["title"], t["page_number"]) for t in toc]
-               == [("Krátká jedna", 5), ("Krátká dvě", 5), ("Dlouhá", 6)],
-               "obsah ukazuje písně a jejich strany", [(t["title"], t["page_number"]) for t in toc])
+               == [("Krátká jedna", 5), ("Krátká dvě", 5), ("Dlouhá", 6), ("Osmisměrka", 8)],
+               "obsah ukazuje písně a jejich strany i popisek strany bez písně",
+               [(t["title"], t["page_number"]) for t in toc])
+    zkontroluj(toc[-1].get("popisek") and toc[-1]["song_id"] is None,
+               "popisek v obsahu je označený a bez písně", toc[-1])
     z = nacti(u3, novy)
     zkontroluj([st["typ"] for st in z["strany"]] == ["pisen", "pisen", "pokracovani", "bez", "prazdna"],
                "editor dostane typy stran zpátky", [st["typ"] for st in z["strany"]])

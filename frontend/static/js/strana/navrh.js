@@ -1368,10 +1368,35 @@ async function odesliStranu(zdroj, cil, soubory = null) {
   fd.append('nahled', nahled, 'nahled.png');
   if (cil.strana) fd.append('strana_id', String(cil.strana));
   else { fd.append('zpevnik', KONTEXT.zpevnik); fd.append('za', String(cil.za || 0)); }
+  // Verze, ze které úprava vychází - server odmítne uložit přes novější (souběžná úprava).
+  if (cil.strana && 'puvodni' in cil) fd.append('puvodni', cil.puvodni == null ? '' : String(cil.puvodni));
+  if (cil.prepsat) fd.append('prepsat', '1');
   const r = await fetch('/api/navrh/strana', { method: 'POST', body: fd, credentials: 'same-origin' });
   const d = await r.json().catch(() => ({}));
-  if (!d.ok) throw new Error(d.error || 'Stranu se nepodařilo uložit.');
+  if (!d.ok) {
+    const chyba = new Error(d.error || 'Stranu se nepodařilo uložit.');
+    chyba.konflikt = !!d.konflikt;
+    throw chyba;
+  }
   return d;
+}
+
+// Uložení strany, kterou mezitím mohl uložit někdo jiný (spoluautor, jiná záložka).
+// Při střetu se zeptá: přepsat jeho verzi, zahodit svou a načíst jeho, nebo nic
+// (úprava zůstane v editoru). Dřív vyhrál, kdo uložil poslední, a druhý o práci přišel.
+async function odesliSKontrolou(zdroj, cil) {
+  const soubory = await souboryStrany(zdroj);
+  try {
+    return await odesliStranu(zdroj, cil, soubory);
+  } catch (chyba) {
+    if (!chyba.konflikt) throw chyba;
+    const volba = await window.showUnsavedConfirm(`${chyba.message} Uložení tuhle novější verzi přepíše.`,
+      { save: 'Přepsat novější verzi', saveStyl: 'nebezpecne', discard: 'Zahodit tuto úpravu a načíst novější', discardStyl: 'neutralni' });
+    if (volba === 'save') return odesliStranu(zdroj, { ...cil, prepsat: true }, soubory);
+    const konec = new Error('');
+    if (volba === 'discard') konec.nacist = true; else konec.zruseno = true;
+    throw konec;
+  }
 }
 
 // Nová strana je teď ve zpěvníku: zařadit ji do seznamu stran (další se posunou).
@@ -1388,7 +1413,7 @@ async function ulozAktualni() {
     const dr = spoj.druha;
     // Otisk z okamžiku odeslání - úprava během ukládání zůstane neuložená.
     const otisk2 = otiskStrany(dr.lp);
-    const d2 = await odesliStranu(zdrojStrany(dr.lp), { strana: dr.st.id });
+    const d2 = await odesliSKontrolou(zdrojStrany(dr.lp), { strana: dr.st.id, puvodni: dr.navrh });
     dr.otisk = otisk2;
     dr.navrh = d2.id;
     smazKoncept(klicDruhe());
@@ -1398,7 +1423,9 @@ async function ulozAktualni() {
   if (KONTEXT.strana && !neulozenoStrana(KONTEXT.lp)) return;
   const staryKlic = klicKonceptu(KONTEXT);
   const otisk = otiskStrany();
-  const d = await odesliStranu(zdrojStrany(), { strana: KONTEXT.strana, za: KONTEXT.za });
+  const d = KONTEXT.strana
+    ? await odesliSKontrolou(zdrojStrany(), { strana: KONTEXT.strana, puvodni: KONTEXT.navrh })
+    : await odesliStranu(zdrojStrany(), { za: KONTEXT.za });
   otiskPriNacteni = otisk;
   KONTEXT.navrh = d.id;
   smazKoncept(staryKlic);
@@ -1420,7 +1447,9 @@ async function ulozKoncepty(seznam) {
   for (const k of seznam) {
     try {
       if (JSON.stringify(k.zdroj.obsah).includes('"src":"data:')) throw new Error('obrázek strany se nenahrál - je potřeba ji otevřít a uložit znovu');
-      const d = await odesliStranu(k.zdroj, { strana: k.strana, za: k.za });
+      // Rozdělaná strana z listování: při střetu se tu neptá - koncept zůstane a po
+      // otevření té strany se editor zeptá sám (koncept s jiným základem).
+      const d = await odesliStranu(k.zdroj, k.strana ? { strana: k.strana, puvodni: k.zaklad } : { za: k.za });
       smazKoncept(k.klic);
       if (!k.strana && d.strana) zaradNovou(d.strana, k.cislo);
       else {
@@ -1606,6 +1635,15 @@ async function ulozitStranuTed(vse) {
     if (vse) await ulozKoncepty(jineKoncepty());
     povedlo = true;
   } catch (chyba) {
+    if (chyba.zruseno) return false;
+    if (chyba.nacist) {
+      // Zahodit rozdělanou úpravu (i protější strany) a načíst uloženou verzi.
+      smazKoncept(klicKonceptu(KONTEXT));
+      if (spoj) smazKoncept(klicDruhe());
+      odchazi = true;
+      location.reload();
+      return false;
+    }
     // Píseň se ukládá až po straně: když selže jen ona, strana už uložená je.
     window.oznam(chyba.jenPisen ? `Strana je uložená, píseň ne: ${chyba.message || chyba}` : String(chyba.message || chyba),
       { nadpis: chyba.jenPisen ? 'Píseň se neuložila' : 'Strana se neuložila', druh: 'chyba' });
@@ -2905,6 +2943,9 @@ function obnovKontext(state) {
 // akord) a dvěma (text + akordy). Strana by při psaní akordů poskakovala a další klik
 // by trefil jiný řádek - proto má lišta s nástrojem výšku té širší varianty (změřená
 // jednou pro šířku okna). Bez nástroje se výška řídí obsahem.
+// (Držet výšku i mimo nástroj nejde jednoduše: vyšší lišta zmenší plochu a spodek strany
+// zajede pod okraj, přepočet „celé strany“ zase posune všechno pod kurzorem - zkoušeno
+// 9. 12. Řešením by byla lišta, která se nezalamuje - viz TODO.)
 let vyskaListy = 0, sirkaListy = 0;
 function drzVyskuListy() {
   const lista = koren.querySelector('.navrh-kontext');

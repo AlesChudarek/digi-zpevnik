@@ -621,7 +621,7 @@ def main():
         print("\n── brožura ──")
         stav = json.loads(admin.get(f"/songbook/{BOOK}/export-hotove?brozura=1")[1])
         stran_celkem = stav.get("stran") or 0
-        cekano_listu = (stran_celkem + 3) // 4 * 2
+        cekano_listu = (stran_celkem + 3) // 4   # list A4 = 4 strany brožury (oboustranně)
         zkontroluj(stav.get("listu") == cekano_listu,
                    "okno se dozví počet listů papíru, ne jen stran",
                    f"{stran_celkem} stran -> {stav.get('listu')} listů")
@@ -629,8 +629,8 @@ def main():
         kod, data = stahni("?brozura=1")
         zkontroluj(kod == 200 and data[:5] == b"%PDF-", "brožura se stáhne",
                    f"status {kod}")
-        zkontroluj(pocet_stran_pdf(data) == cekano_listu,
-                   "má tolik listů, kolik z počtu stran vychází",
+        zkontroluj(pocet_stran_pdf(data) == 2 * cekano_listu,
+                   "PDF má dvě strany A4 (líc a rub) na každý list",
                    f"čekáno {cekano_listu}, v PDF {pocet_stran_pdf(data)}")
         rozmer = rozmery_stranky(data)
         zkontroluj(rozmer is not None and rozmer[0] > rozmer[1],

@@ -182,3 +182,18 @@ html.theme-dark .okno.okno-varovani .okno-nadpis { color: #f0c46b; }
   .okno.vs-okno { padding: 18px 16px; }
   .vs-strany { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
 }
+
+/* Krátké potvrzení po akci (window.potvrzeni v dashboard_base). Nad obsahem, pod okny. */
+.potvrzeni-akce {
+  position: fixed; left: 50%; bottom: 24px; z-index: 5500; transform: translate(-50%, 12px);
+  max-width: min(520px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 18px;
+  border-radius: 10px; background: var(--panel-text, #222); color: var(--panel-bg, #fff);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 14px; line-height: 1.4; text-align: center;
+  opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none;
+  display: flex; align-items: center; gap: 14px;
+}
+.potvrzeni-akce.vidit { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.potvrzeni-akce button {
+  border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700;
+  text-decoration: underline; cursor: pointer; padding: 2px 4px;
+}

@@ -84,6 +84,10 @@
 .ucet-zmena summary { cursor: pointer; color: var(--brand-dark, #1b5e20); font-weight: 600; font-size: 14px; margin: 6px 0; }
 .ucet-zmena[open] summary { margin-bottom: 10px; }
 .ucet-zmena input[type="password"], .ucet-zmena input[type="text"] { margin-bottom: 8px; }
+/* Chyba ve formuláři změny hesla (ucet.js hesloVPoradku): pole červeně, text pod ním. */
+.ucet-zmena input.chybne { border-color: var(--panel-error, #b3261e); outline-color: var(--panel-error, #b3261e); }
+.ucet-chyba { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: var(--panel-error, #b3261e); }
+.ucet-chyba[hidden] { display: none; }
 
 /* Ořez profilové fotky (ucet.js). Kruh je díra ve stínu přes celou plochu. */
 .orez-zaclona {

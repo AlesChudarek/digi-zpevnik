@@ -223,6 +223,17 @@ def main():
     kod, d2 = uloz_do(premium, strana_id=d["strana"])
     ok("další uložení přepíše tutéž stranu (nová verze)", kod == 200 and d2.get("strana") == d["strana"]
        and rada()[1][1] == d2["id"] and len(rada()) == len(po_r), (kod, d2, rada()))
+    # Souběžná úprava: uložení ze staré verze (puvodni) server odmítne, dokud se výslovně
+    # nepřepisuje; ze současné verze projde.
+    kod, d3 = uloz_do(premium, strana_id=d["strana"], puvodni=d["id"])
+    ok("uložení ze staré verze strany: střet (409), nic se nepřepíše", kod == 409 and d3.get("konflikt")
+       and "jiné záložky" in d3.get("error", "") and rada()[1][1] == d2["id"], (kod, d3))
+    kod, d4 = uloz_do(premium, strana_id=d["strana"], puvodni=d["id"], prepsat=1)
+    ok("s „prepsat“ se novější verze přepíše", kod == 200 and rada()[1][1] == d4.get("id"), (kod, d4))
+    kod, d5 = uloz_do(premium, strana_id=d["strana"], puvodni=d4["id"])
+    ok("ze současné verze se uloží bez dotazu", kod == 200 and rada()[1][1] == d5.get("id"), (kod, d5))
+    kod, d6 = uloz_do(premium, strana_id=po_r[-1][0], puvodni="")
+    ok("strana bez navržené verze (sken) s prázdným puvodni projde", kod == 200, (kod, d6))
     with A.app.app_context():
         # Sken z jiného (veřejného) zpěvníku jako obrázek strany - podklad navržené strany.
         sken = (A.Obrazek.query.join(A.Strana, A.Strana.image_id == A.Obrazek.id)

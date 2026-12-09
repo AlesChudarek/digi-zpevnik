@@ -1944,7 +1944,10 @@ def zmena_hesla():
     nove = data.get('nove') or ''
     nove2 = data.get('nove2') or ''
 
-    if not check_password_hash(current_user.password, stare):
+    if not stare:
+        # Prázdné pole není pokus o heslo - do ochrany proti hádání se nepočítá.
+        chyba = 'Chybí současné heslo.'
+    elif not check_password_hash(current_user.password, stare):
         # Počítá se stejně jako neúspěšné přihlášení: kdo zná session, ale ne heslo,
         # by tudy jinak mohl heslo hádat bez omezení.
         zaznamenej_neuspesny_pokus(current_user.email)
@@ -2040,7 +2043,7 @@ def smazat_ucet():
     moje = Songbook.query.filter_by(owner_id=current_user.id).all()
     if request.method == 'POST':
         if (request.form.get('potvrzeni') or '').strip().lower() != current_user.email.lower():
-            flash('Pro potvrzení opište přesně svou e-mailovou adresu.', 'error')
+            flash('Opsaná adresa nesouhlasí s e-mailem účtu.', 'error')
             return render_template('smazat_ucet.html', zpevniky=moje)
 
         email = current_user.email
@@ -2192,7 +2195,8 @@ def poslat_overeni_znovu():
 @app.route('/api/songbook/<songbook_id>/toc')
 @login_required
 def get_songbook_toc(songbook_id):
-    """Obsah: jedna položka na píseň, v pořadí stran, u každé strana, kde začíná.
+    """Obsah: jedna položka na píseň (a na stranu bez písně s popiskem), v pořadí stran,
+    u každé strana, kde začíná.
 
     Píseň na víc stranách se uvede jednou, u své první strany. Víc písní na jedné
     straně se uvede všechny, v pořadí, v jakém na stranu přibyly.
@@ -2207,6 +2211,12 @@ def get_songbook_toc(songbook_id):
     toc = []
     uvedene = set()
     for strana in sb.strany:
+        # Strana bez písně s popiskem (Úvod, Osmisměrka) je v obsahu taky - jinak by
+        # popisek nebyl k ničemu. Bez song_id, takže se nepřidává ani neodebírá.
+        if not strana.pisne and (strana.popisek or '').strip():
+            toc.append({"title": strana.popisek.strip(), "author": "", "page": strana.image_path or "",
+                        "page_number": cislo_strany(sb, strana), "song_id": None, "popisek": True})
+            continue
         for vazba in strana.pisne:
             song = vazba.song
             if song.id in uvedene:
@@ -3312,7 +3322,7 @@ def sprava_smaz_ucet(user_id):
         return jsonify({'ok': False, 'error': 'Účet správce se tady smazat nedá.'}), 400
     data = request.get_json(silent=True) or {}
     if (data.get('potvrzeni') or '').strip().lower() != u.email.lower():
-        return jsonify({'ok': False, 'error': 'Pro potvrzení opište přesně e-mail účtu.'}), 400
+        return jsonify({'ok': False, 'error': 'Opsaný e-mail nesouhlasí s e-mailem účtu.'}), 400
     prevest = bool(data.get('prevest'))
     pocet = Songbook.query.filter_by(owner_id=u.id).count()
     zapis_zasah('smazal účet', komu=u,
@@ -4463,6 +4473,22 @@ def uloz_navrzenou_stranu():
             sb = db.session.get(Songbook, request.form.get('zpevnik'))
         if not _smi_navrhovat_ve_zpevniku(sb):
             return jsonify({'ok': False, 'error': 'Zpěvník nenalezen.'}), 404
+        # Souběžná úprava (dvě záložky, dva spoluautoři): editor posílá verzi, ze které
+        # vycházel (`puvodni`, id navržené verze, '' = strana bez ní). Když ji mezitím
+        # někdo přepsal, neuložit naslepo - dřív vyhrál, kdo uložil poslední, a práce
+        # druhého tiše zmizela. `prepsat` = autor po dotazu výslovně přepisuje.
+        if (strana is not None and 'puvodni' in request.form and not request.form.get('prepsat')
+                and request.form.get('puvodni') != str(strana.navrzena_id or '')):
+            novejsi = strana.navrzena
+            kdo = db.session.get(User, novejsi.vlastnik_id) if novejsi and novejsi.vlastnik_id else None
+            kdy = novejsi.vytvoreno.strftime('%-d. %-m. v %H:%M') if novejsi else ''
+            if kdo is not None and kdo.id == current_user.id:
+                popis = f'Strana {cislo_strany(sb, strana)} se mezitím uložila z jiné záložky nebo okna ({kdy}).'
+            elif kdo is not None:
+                popis = f'Strana {cislo_strany(sb, strana)} mezitím dostala novou verzi od uživatele {jmeno_uzivatele(kdo)} ({kdy}).'
+            else:
+                popis = f'Strana {cislo_strany(sb, strana)} se mezitím změnila.'
+            return jsonify({'ok': False, 'konflikt': True, 'error': popis}), 409
         if strana is None:
             za, chyba = _za_stranou(sb, request.form.get('za', type=int) or 0)
             if chyba:
@@ -6341,7 +6367,10 @@ def songbook_export_hotove(book_id):
                 odpoved['posledni'] = posledni
         if recept['brozura']:
             # Listy papíru, ne strany: na tisk je to to číslo, které člověk potřebuje.
-            odpoved['listu'] = (len(sekvence) + 3) // 4 * 2
+            # List A4 nese oboustranně čtyři strany brožury (poradi_brozury); počet stran
+            # se doplní prázdnými na násobek čtyř. Dřív tu bylo ×2 - strany A4, ne listy.
+            odpoved['listu'] = (len(sekvence) + 3) // 4
+            odpoved['doplneno'] = (len(sekvence) + 3) // 4 * 4 - len(sekvence)
         if not sekvence or len(sekvence) > EXPORT_MAX_PAGES:
             return jsonify(odpoved)
         cesty = _export_paths(book_id, token_receptu(recept), recept['format'],

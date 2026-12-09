@@ -439,12 +439,13 @@ window.Stahovani = (function () {
   /** Věta pod volbami: kolik stran, z toho obálky, a u brožury kolik listů papíru. */
   function popisVyberu(j) {
     let veta = `Vyjde na ${stran(j.stran)}`;
-    if (j.listu) veta += `, tedy ${listu(j.listu)} papíru`;
+    if (j.listu) veta += `, tedy ${listu(j.listu)} A4 při oboustranném tisku`;
     const casti = [];
     if (j.obalek) casti.push(`${stran(j.obalek)} obálky`);
     if (j.bez_pisne) casti.push(`${stran(j.bez_pisne)} bez písně`);
     if (casti.length) veta += `, z toho ${casti.join(' a ')}`;
     veta += '.';
+    if (j.doplneno) veta += ` Na násobek čtyř se doplní ${j.doplneno === 1 ? '1 prázdná strana' : `${j.doplneno} prázdné strany`}.`;
     if (j.posledni != null) veta += ` Zpěvník končí stranou ${j.posledni}, vyšší čísla se vynechají.`;
     return veta;
   }
@@ -540,6 +541,8 @@ window.Stahovani = (function () {
     o.zavrit.classList.remove('hlavni');
     Napoveda.skryj();
     o.zaclona.querySelector('#stahovani-strany').value = '';
+    // Brožura zaškrtnutá v okně Tisk se do Stáhnout nepřenáší (u ZIP by visela zašedlá).
+    o.zaclona.querySelector('#stahovani-brozura').checked = false;
     const vseObsah = o.zaclona.querySelector('input[name="obsah"][value="vse"]');
     if (vseObsah) vseObsah.checked = true;
     chybaVNastaveni(null);

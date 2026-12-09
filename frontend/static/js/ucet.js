@@ -70,6 +70,26 @@ window.UcetOkna = (function () {
                             body: JSON.stringify(data) });
   const hodnota = (id) => ($(id) ? $(id).value : '');
 
+  // Změna hesla: prázdná pole, pravidla a shodu zkontrolovat ještě před odesláním a chybu
+  // ukázat u pole (stejná pravidla jako registrace v auth.html; poslední slovo má server).
+  // Prázdné současné heslo se tak ani nepočítá jako neúspěšný pokus.
+  function hesloVPoradku() {
+    const stare = hodnota('ucet-heslo-stare'), nove = hodnota('ucet-heslo-nove'), nove2 = hodnota('ucet-heslo-nove2');
+    let chyba = null, pole = null;
+    if (!stare) { chyba = 'Chybí současné heslo.'; pole = 'ucet-heslo-stare'; }
+    else if (nove.length < 8) { chyba = 'Nové heslo musí mít aspoň 8 znaků.'; pole = 'ucet-heslo-nove'; }
+    else if (!/[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/.test(nove)) { chyba = 'Nové heslo musí obsahovat velké písmeno.'; pole = 'ucet-heslo-nove'; }
+    else if (!/[^A-Za-z0-9ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž]/.test(nove)) { chyba = 'Nové heslo musí obsahovat speciální znak, například . , ! ? - _ # @'; pole = 'ucet-heslo-nove'; }
+    else if (nove !== nove2) { chyba = 'Nová hesla se neshodují.'; pole = 'ucet-heslo-nove2'; }
+    ['ucet-heslo-stare', 'ucet-heslo-nove', 'ucet-heslo-nove2'].forEach((id) => {
+      if ($(id)) { $(id).classList.toggle('chybne', id === pole); $(id).setAttribute('aria-invalid', id === pole ? 'true' : 'false'); }
+    });
+    const misto = $('ucet-heslo-chyba');
+    if (misto) { misto.textContent = chyba || ''; misto.hidden = !chyba; }
+    if (pole) $(pole).focus();
+    return !chyba;
+  }
+
   /* Po změně: obsah okna znovu, nebo celá stránka, když se změna ukazuje i mimo okno. */
   async function hotovo(j, celaStranka, nadpis) {
     if (j.zprava) await oznam(j.zprava, { druh: 'info', nadpis: nadpis || 'Hotovo' });
@@ -104,6 +124,7 @@ window.UcetOkna = (function () {
     } else if (t.id === 'profil-ulozit') {
       const j = await posli('/profil/udaje', json({ prezdivka: hodnota('profil-prezdivka') }),
                             'Přezdívku se nepodařilo uložit');
+      if (j && window.potvrzeni) window.potvrzeni('Přezdívka uložená.', { poNacteni: true });
       if (j) hotovo(j, true);
     // E-mail a heslo
     } else if (t.id === 'ucet-overeni') {
@@ -115,6 +136,7 @@ window.UcetOkna = (function () {
                             'E-mail se nepodařilo změnit');
       if (j) hotovo(j, true, 'E-mail změněn');
     } else if (t.id === 'ucet-heslo-ulozit') {
+      if (!hesloVPoradku()) return;
       const j = await posli('/profil/zmena-hesla', json({ stare: hodnota('ucet-heslo-stare'),
                                                           nove: hodnota('ucet-heslo-nove'),
                                                           nove2: hodnota('ucet-heslo-nove2') }),

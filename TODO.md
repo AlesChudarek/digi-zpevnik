@@ -1468,4 +1468,38 @@ kdo maže.
         - ověřeno, starý server: Zrušit pozvánku chybí, menu pod oknem, „(private)“ a filtr
           v Hledat, potvrdCiziZpevnik is not a function
 
+      - **Čtvrtý test Claudem v Chromu (9. 12.)** - Aleš rozhodl (9. 12.):
+        - [X] souběžná úprava téže strany (dvě záložky, spoluautoři) tiše přepsala práci →
+              uložení posílá verzi (`puvodni`), při střetu dotaz Přepsat / Zahodit a načíst
+              novější / Zrušit; rozpracované strany z listování se při střetu neptají
+              (koncept zůstane a zeptá se po otevření)
+        - [X] brožura: „14 listů“ byly strany A4 - listů je 7 (oboustranně), + kolik
+              prázdných stran se doplní na násobek čtyř
+        - [X] Odstranění účtu: vykání („Chystáte se“, „opište“), tlačítko červené a vypnuté,
+              dokud opsaný e-mail nesedí; totéž „opište“ ve správě uživatelů a hlášky serveru
+        - [X] změna hesla: prázdná pole, pravidla a shoda hlídané už ve formuláři, chyba u pole;
+              prázdné současné heslo se nepočítá do ochrany proti hádání
+        - [ ] lišta editoru stran poskakuje i mimo nástroj Akordy (1 ↔ 2 řádky podle výběru).
+              Zkoušeno 9. 12. „nezmenšovat“: vyšší lišta schová spodek strany, přepočet
+              celé strany zase posune vše pod kurzorem - vráceno. Řešení: lišta se
+              nezalamuje (co se nevejde, do nabídky „…“) - větší úprava
+        - [X] brožura z okna Tisk se přenášela do Stáhnout
+        - [X] obsah čtečky: popisky stran bez písně (Úvod, Osmisměrka) jako položky, prázdný
+              obsah s textem „Zpěvník zatím nemá žádné písně“
+        - [X] nápověda „Vložit sem stranu“ visela přes nabídku
+        - [X] lišta webu: aktuální stránka podtržená; Naše zpěvníky dál s rámečkem (Aleš)
+        - [X] krátké potvrzení po akci (window.potvrzeni): přidání písně (Hledat, čtečka) se
+              Zpět, uložení přezdívky; pořadí zpěvníků bez potvrzení - přesun je vidět
+        - [-] číslo strany 999 ve čtečce, potvrzení Vypnout číslování, Ukázková strana mezi
+              vlastními šablonami, ovládání čtečky při přiblížení - nechat (Aleš 9. 12.)
+        - [-] okno Šablony se po smazání zavře - nepodařilo se zopakovat (zůstává otevřené)
+        - [ ] úvodní stránka s obsahem (pokračovat ve čtení, pozvánky, poslední strany) -
+              později, nejdřív návrh (Aleš)
+        - [ ] záložka Zpětná vazba na telefonu do nabídky účtu (Aleš souhlasí)
+        - [ ] lišta webu se schová do hamburgeru už kolem 1150 px - `.navbar .right` má
+              padding-right 100 px kvůli šipce na skrytí lišty
+        - [ ] drobnosti: malý náhled levá/pravá překrývá název písně; Náhled ve dvojstraně
+              ukazuje jen jednu stranu; sjednotit „+ Přidat stranu“ s „+“ mezi stranami;
+              miniatura obálky v editoru zpěvníku místo názvu souboru
+
 ## Rucne pridane - pokud tohle cte llm, prepis todo pod timto nadpisem do spravne kategorie

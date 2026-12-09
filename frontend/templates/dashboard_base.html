@@ -166,6 +166,11 @@
       color: var(--brand-contrast);
     }
 
+    /* Stránka, na které uživatel je: tlustá čára pod textem. */
+    .navbar a[aria-current="page"] {
+      text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px;
+    }
+
     .navbar .right {
       margin-left: auto;
       padding-right: 100px;
@@ -484,25 +489,29 @@
     <div class="left-group">
       <img class="brand-logo" src="{{ static_bust('img/logo/handicao_zlin.svg') }}" alt="Handicap Zlín" onclick="window.location.href='{{ url_for('dashboard') }}'" />
       <div class="nav-links">
-        <a href="{{ url_for('public_songbooks') }}" class="highlight">Naše zpěvníky</a>
+        {# Stránka, na které uživatel je: podtržení (aria-current). Naše zpěvníky mají navíc
+           rámeček napořád - jsou nejdůležitější (Aleš 9. 12.), vybraná ale nejsou. #}
+        {% set ep = request.endpoint or '' %}
+        {% macro aktualni(podminka) %}{% if podminka %} aria-current="page"{% endif %}{% endmacro %}
+        <a href="{{ url_for('public_songbooks') }}" class="highlight"{{ aktualni(ep in ('public_songbooks', 'manage_public_songbooks')) }}>Naše zpěvníky</a>
         {% if guest is defined and guest %}
           <span class="s-napovedou" data-napoveda="Pouze pro přihlášené uživatele">
             <a href="#" class="disabled" onclick="showGuestAlert(event)" style="cursor:not-allowed; color:#cccccc;">Moje zpěvníky</a>
           </span>
         {% else %}
-          <a href="{{ url_for('my_songbooks') }}">Moje zpěvníky</a>
+          <a href="{{ url_for('my_songbooks') }}"{{ aktualni(ep == 'my_songbooks') }}>Moje zpěvníky</a>
         {% endif %}
         {# Editor stran pro všechny přihlášené (i hosty): prémiový účet v něm pracuje,
            ostatní uvidí ukázku, co umí (rozhodnuto 4. 11.: vidět, ale nedovolit). #}
         {% if current_user.is_authenticated %}
-          <a href="{{ url_for('navrh_strany') }}">Editor strany</a>
+          <a href="{{ url_for('navrh_strany') }}"{{ aktualni(ep in ('navrh_strany', 'strana_ve_zpevniku', 'nova_strana')) }}>Editor strany</a>
         {% endif %}
         {% if current_user.is_authenticated and current_user.role == 'admin' %}
           {# Jeden odkaz: Uživatelé a Záznam jsou záložky na stránce. Pět odkazů se do lišty
              nevešlo (potřebovaly přes 1400 px) - Aleš 2. 11. #}
-          <a href="{{ url_for('sprava_zpevniku') }}">Správa</a>
+          <a href="{{ url_for('sprava_zpevniku') }}"{{ aktualni(ep.startswith('sprava')) }}>Správa</a>
         {% endif %}
-        <a href="{{ url_for('search') }}">Hledat písničku</a>
+        <a href="{{ url_for('search') }}"{{ aktualni(ep == 'search') }}>Hledat písničku</a>
       </div>
     </div>
     {# Only shown on narrow screens, where the links do not fit next to the logo #}
@@ -818,6 +827,50 @@
         document.addEventListener('keydown', onKey);
       });
     };
+
+    // Krátké potvrzení po akci („Přidáno do zpěvníku…“) dole uprostřed, samo zmizí.
+    // potvrzeni(text, volby)
+    //   volby.zpet: { url, method } - tlačítko Zpět: pošle požadavek a obnoví stránku
+    //   volby.poNacteni: true       - ukázat až po obnovení stránky (akce, po které se
+    //                                 stránka načítá znovu, třeba přidání písně v Hledat)
+    // Chyby dál ukazuje oznam() - tohle je jen „povedlo se“.
+    const KLIC_POTVRZENI = 'potvrzeni-po-nacteni';
+    window.potvrzeni = function (text, volby) {
+      volby = volby || {};
+      if (volby.poNacteni) {
+        try { sessionStorage.setItem(KLIC_POTVRZENI, JSON.stringify({ text, zpet: volby.zpet || null })); } catch (_) { /* jen pohodlí */ }
+        return;
+      }
+      document.querySelectorAll('.potvrzeni-akce').forEach(e => e.remove());
+      const el = document.createElement('div');
+      el.className = 'potvrzeni-akce';
+      el.setAttribute('role', 'status');
+      const span = document.createElement('span');
+      span.textContent = text;
+      el.appendChild(span);
+      if (volby.zpet) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'Zpět';
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          try {
+            const r = await fetch(volby.zpet.url, { method: volby.zpet.method || 'POST' });
+            if (!r.ok) throw new Error();
+            location.reload();
+          } catch (_) { oznam('Vrátit to nepovedlo.', { nadpis: 'Zpět se nepovedlo' }); }
+        });
+        el.appendChild(b);
+      }
+      document.body.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('vidit'));
+      setTimeout(() => { el.classList.remove('vidit'); setTimeout(() => el.remove(), 300); }, volby.zpet ? 7000 : 3500);
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      let ulozene = null;
+      try { ulozene = JSON.parse(sessionStorage.getItem(KLIC_POTVRZENI) || 'null'); sessionStorage.removeItem(KLIC_POTVRZENI); } catch (_) { /* nic */ }
+      if (ulozene && ulozene.text) window.potvrzeni(ulozene.text, { zpet: ulozene.zpet });
+    });
 
     // Dotazy při ukládání, u kterých bylo zaškrtnuté „Pro tento zpěvník se už neptat“.
     // Pamatuje si to tento prohlížeč: { "<id zpěvníku>": ["cizi", "bez-pisne"] }.

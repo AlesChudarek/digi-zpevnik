@@ -622,6 +622,14 @@
     b.addEventListener('click', function () { menu.remove(); pridejNavrh(kam); });
     menu.appendChild(navrh);
     tl.parentNode.appendChild(menu);
+    // Nápověda „Vložit sem stranu“ by visela přes první položku nabídky - po dobu
+    // otevřené nabídky ji plus nemá.
+    if (window.Napoveda) Napoveda.skryj();
+    var napoveda = tl.getAttribute('data-napoveda');
+    tl.removeAttribute('data-napoveda');
+    var vrat = function () { if (napoveda) tl.setAttribute('data-napoveda', napoveda); };
+    new MutationObserver(function (z, o) { if (!menu.isConnected) { vrat(); o.disconnect(); } })
+      .observe(tl.parentNode, { childList: true });
     var zavri = function (e) {
       if (menu.contains(e.target) || e.target === tl) return;
       menu.remove();

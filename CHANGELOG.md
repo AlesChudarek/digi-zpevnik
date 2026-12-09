@@ -12,6 +12,19 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.8.0 · 9. 12. 2026
+
+Souběžné úpravy bez ztracené práce.
+
+- Když stranu mezitím uložil někdo jiný (spoluautor nebo jiná záložka), editor stran se
+  před uložením zeptá: přepsat jeho verzi, načíst ji, nebo zatím neukládat. Dřív se
+  starší úprava tiše přepsala.
+- Po přidání písně do zpěvníku (Hledat, čtečka) krátké potvrzení s možností Zpět.
+- V obsahu čtečky jsou i strany bez písně s popiskem (Úvod, Osmisměrka).
+- Lišta webu vyznačuje aktuální stránku.
+- Opravy: počet listů u brožury (list A4 nese čtyři strany), formulář změny hesla hlídá
+  chyby hned, odstranění účtu jde až po opsání e-mailu.
+
 ## 3.7.1 · 8. 12. 2026
 
 Opravy podle dalšího zkušebního proklikání.

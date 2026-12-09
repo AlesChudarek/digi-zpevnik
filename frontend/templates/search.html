@@ -640,7 +640,9 @@
                 const t = await res.text(); oznam(popisChyby(t, res.status), { nadpis: 'Přidání se nepovedlo' });
               } else {
                 overlay.remove();
-                // Refresh to show the new entry in the target songbook
+                // Po obnovení (kvůli novému řádku) krátké potvrzení se Zpět.
+                window.potvrzeni(`Přidáno do zpěvníku „${it.title}“.`, { poNacteni: true,
+                  zpet: { url: `/api/my-songbooks/${encodeURIComponent(it.id)}/songs/${encodeURIComponent(songId)}`, method: 'DELETE' } });
                 window.location.reload();
               }
             } catch (_) {

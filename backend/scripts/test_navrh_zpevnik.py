@@ -789,6 +789,48 @@ def main():
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
             page.close()
 
+            print("\n── Souběžná úprava téže strany ──")
+            with A.app.app_context():
+                sid = A.db.session.get(A.Songbook, ZPEVNIK).strany[0].id
+            pa, chyby_a = prihlas(br, base, EMAIL3)
+            pb, chyby_b = prihlas(br, base, EMAIL3)
+            for pg in (pa, pb):
+                pg.goto(base + f"/editor-strany/{sid}")
+                editor_stran(pg)
+            pb.evaluate("navrhStrany.nahradTextem('Ze záložky B', 'b', 'bbb')")
+            pa.evaluate("navrhStrany.nahradTextem('Ze záložky A', 'a', 'aaa')")
+            pa.click('[data-prikaz="ulozit"]')
+            pa.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=20000)
+            pb.click('[data-prikaz="ulozit"]')
+            pb.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]', timeout=20000)
+            zprava = pb.inner_text("#app-confirm-message")
+            ok("druhé uložení téže strany se zeptá (střet verzí)", "jiné záložky" in zprava and pb.is_visible("#app-confirm-save"), zprava)
+            pb.click("#app-confirm-cancel")
+            pb.wait_for_timeout(300)
+            with A.app.app_context():
+                zdroj = A.db.session.get(A.Strana, sid).navrzena.zdroj
+            ok("Zrušit: nic se nepřepíše a úprava zůstane v editoru", "Ze záložky A" in zdroj
+               and pb.inner_text("#stav-ulozeni") == "Neuložené změny", pb.inner_text("#stav-ulozeni"))
+            pb.click('[data-prikaz="ulozit"]')
+            pb.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]', timeout=20000)
+            pb.click("#app-confirm-save")
+            pb.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=20000)
+            with A.app.app_context():
+                zdroj = A.db.session.get(A.Strana, sid).navrzena.zdroj
+            ok("Přepsat novější verzi: uloží se text z B", "Ze záložky B" in zdroj and "Ze záložky A" not in zdroj)
+            # A teď uloží ze staré verze a zvolí načíst novější.
+            pa.evaluate("navrhStrany.nahradTextem('Zase A', 'a', 'aaa')")
+            pa.click('[data-prikaz="ulozit"]')
+            pa.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]', timeout=20000)
+            with pa.expect_navigation():
+                pa.click("#app-confirm-ok")
+            editor_stran(pa)
+            ok("Zahodit a načíst novější: editor ukáže verzi z B",
+               "Ze záložky B" in pa.evaluate("navrhStrany.view.state.doc.textContent"), pa.evaluate("navrhStrany.view.state.doc.textContent")[:60])
+            ok("bez chyb JavaScriptu", not chyby_a and not chyby_b, (chyby_a + chyby_b)[:3])
+            pa.close()
+            pb.close()
+
             print("\n── Šablony ──")
             page, chyby = prihlas(br, base, EMAIL3)
             with A.app.app_context():

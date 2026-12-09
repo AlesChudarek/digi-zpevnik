@@ -391,6 +391,9 @@
     @media (hover: hover) { #toc-modal tr:hover {
         background: #f5f5f5;
     } }
+    /* Popisek strany bez písně (Úvod, Osmisměrka) a prázdný obsah. */
+    #toc-modal tr.toc-popisek td:first-child { font-style: italic; }
+    #toc-modal td.toc-prazdno { color: #777; font-style: italic; cursor: default; border-bottom: 0; }
 </style>
 
 
@@ -1310,6 +1313,14 @@
           Napoveda.skryj();
           const table = document.getElementById("toc-table");
           table.innerHTML = "";
+          if (!(data.pages || []).length) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.className = "toc-prazdno";
+            cell.textContent = "Zpěvník zatím nemá žádné písně.";
+            row.appendChild(cell);
+            table.appendChild(row);
+          }
           (data.pages || []).forEach(entry => {
             const row = document.createElement("tr");
             const cell1 = document.createElement("td");
@@ -1382,7 +1393,7 @@
                   try {
                     const fd = new FormData(); fd.append('song_id', songId);
                     const res = await fetch(`/api/songbooks/${encodeURIComponent(it.id)}/add-song`, { method: 'POST', body: fd });
-                    if (!res.ok) { const t = await res.text(); oznam(popisChyby(t, res.status), { nadpis: 'Přidání se nepovedlo' }); } else { overlay.remove(); }
+                    if (!res.ok) { const t = await res.text(); oznam(popisChyby(t, res.status), { nadpis: 'Přidání se nepovedlo' }); } else { overlay.remove(); window.potvrzeni(`Přidáno do zpěvníku „${it.title}“.`, { zpet: { url: `/api/my-songbooks/${encodeURIComponent(it.id)}/songs/${encodeURIComponent(songId)}`, method: 'DELETE' } }); }
                   } catch(_) { oznam('Server neodpověděl. Příčinou bývá výpadek připojení.', { nadpis: 'Spojení se serverem selhalo' }); }
                 });
                 list.appendChild(b);
@@ -1395,6 +1406,8 @@
 
             cell4.appendChild(addWrapper);
 
+            // Popisek strany bez písně (Úvod…): jen odkaz na stranu, píseň se z něj nepřidává.
+            if (entry.popisek) { row.classList.add("toc-popisek"); cell4.textContent = ""; }
             row.appendChild(cell1);
             row.appendChild(cell2);
             row.appendChild(cell3);

@@ -5,7 +5,7 @@
   <h1>Odstranění účtu</h1>
 
   <div class="karta">
-    <p>Chystáte se nevratně zrušit účet <strong>{{ current_user.email }}</strong>.</p>
+    <p>Účet <strong>{{ current_user.email }}</strong> se nevratně zruší.</p>
 
     {% if zpevniky %}
       <p>Spolu s ním zmizí i tyto vlastní zpěvníky včetně nahraných obrázků:</p>
@@ -21,12 +21,12 @@
     <p class="varovani">Tuhle akci nejde vzít zpět.</p>
 
     <form method="POST">
-      <label for="potvrzeni">Pro potvrzení opište svou e-mailovou adresu:</label>
+      <label for="potvrzeni">Pro potvrzení opsat e-mailovou adresu účtu:</label>
       <input type="text" id="potvrzeni" name="potvrzeni" autocomplete="off"
              placeholder="{{ current_user.email }}" required>
       <div class="tlacitka">
         <a class="zpet" href="{{ url_for('dashboard') }}">Zpět</a>
-        <button type="submit" class="smazat">Odstranit účet</button>
+        <button type="submit" class="smazat" disabled>Odstranit účet</button>
       </div>
     </form>
   </div>
@@ -56,6 +56,20 @@
     background: #b3261e; color: #fff; border: 0; border-radius: 6px;
     padding: 11px 20px; font-size: 15px; cursor: pointer;
   }
-  @media (hover: hover) { .smazat:hover { background: #94201a; } }
+  @media (hover: hover) { .smazat:hover:not(:disabled) { background: #94201a; } }
+  /* Červené vždy (obecný styl tlačítek webu ho přebíjel na šedé), vypnuté, dokud opsaná
+     adresa nesedí. */
+  .rusit button.smazat { background: #b3261e; color: #fff; }
+  .rusit button.smazat:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>
+<script>
+  (function () {
+    const pole = document.getElementById('potvrzeni');
+    const tl = document.querySelector('.rusit button.smazat');
+    const email = {{ current_user.email | lower | tojson }};
+    const obnov = () => { tl.disabled = pole.value.trim().toLowerCase() !== email; };
+    pole.addEventListener('input', obnov);
+    obnov();
+  })();
+</script>
 {% endblock %}
