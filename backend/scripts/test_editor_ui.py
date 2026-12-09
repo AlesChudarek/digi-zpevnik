@@ -611,6 +611,24 @@ def main():
         zkontroluj(druhy.locator(".songbook-card .btn-edit").count() == pocet + 1
                    and "Import z testu (kopie)" in druhy.inner_text(".grid-container"),
                    "Duplikovat přidá samostatný zpěvník")
+        # Člen vidí v okně sdílení vlastníka - jméno vlevo jako ostatní (dřív ho flex
+        # odsunul doprava) a žádné tlačítko Předat.
+        druhy.goto(base + "/my-songbooks")
+        druhy.wait_for_load_state("networkidle")
+        akce(druhy, "btn-share", vlastni)
+        druhy.wait_for_selector("#share-clenove:not([hidden])")
+        # Mezera mezi kolečkem a jménem - dřív kolečko zůstalo vlevo a text ujel doprava.
+        radky = druhy.evaluate("""() => [...document.querySelectorAll('#share-clenove .share-clen')].map(r => {
+            const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, { acceptNode: n => n.textContent.trim() ? 1 : 3 });
+            const t = w.nextNode(), rg = document.createRange(); rg.selectNodeContents(t);
+            const kolecko = r.querySelector('img, .avatar, [class*=avatar]') || r.firstElementChild;
+            return [r.textContent.trim().slice(0, 40),
+                    Math.round(rg.getBoundingClientRect().left - kolecko.getBoundingClientRect().right)];
+        })""")
+        zkontroluj(any("(vlastník)" in t for t, _ in radky) and all(0 <= o < 15 for _, o in radky)
+                   and "Předat" not in druhy.inner_text("#share-clenove"),
+                   "člen vidí vlastníka zarovnaného vlevo a nic nepředává", str(radky))
+        druhy.click("#share-cancel-btn")
         # Vlastník v okně sdílení ukončí společné úpravy - člen dostane kopii a upozornění
         page.goto(base + "/my-songbooks")
         page.wait_for_load_state("networkidle")
@@ -618,7 +636,7 @@ def main():
         page.wait_for_selector("#share-clenove:not([hidden])")
         zkontroluj(JMENO4 in page.inner_text("#share-clenove"), "okno sdílení ukáže členy",
                    page.inner_text("#share-clenove"))
-        page.click("#share-clenove .share-clen button")
+        page.click("#share-clenove .share-clen button:has-text('Ukončit')")
         page.wait_for_selector("#app-confirm-overlay[aria-hidden='false']")
         page.click("#app-confirm-ok")
         page.wait_for_function("!document.getElementById('share-clenove').textContent.includes('Ukončit')")

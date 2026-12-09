@@ -124,7 +124,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: default;
+    cursor: pointer;
     z-index: 2;
   }
   .shared-indicator img { width: 80%; height: 80%; display: block; }
@@ -291,6 +291,7 @@
   #share-modal .share-clenove[hidden] { display: none; }
   #share-modal .share-clen { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   #share-modal .share-clen button { padding: 5px 9px; font-size: 13px; }
+  #share-modal .share-clen-akce { display: flex; gap: 6px; flex-wrap: wrap; }
   #share-modal .feedback { min-height: 20px; font-size: 14px; }
   #share-modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 </style>
@@ -432,7 +433,7 @@
           {% endif %}
           {% set share_users = shared_users_map.get(book.id, []) if shared_users_map is defined else [] %}
           {% if share_users %}
-            <span class="shared-indicator napoveda-kotva napoveda-tuk" tabindex="0">
+            <span class="shared-indicator napoveda-kotva" tabindex="0" role="button" aria-label="Sdílení zpěvníku">
               <img src="{{ static_bust('img/icons/group.svg') }}" alt="Sdíleno s dalšími uživateli" draggable="false">
               <div class="napoveda-obsah" hidden>
                 <strong>Společné úpravy:</strong>
@@ -1719,7 +1720,9 @@ function openCreateModal() {
           if (data.vlastnik && !data.jsem_vlastnik) {
             const v = document.createElement('div');
             v.className = 'share-clen';
-            v.append(avatarEl(data.vlastnik, 22), ` ${data.vlastnik.jmeno} (vlastník)`);
+            const jm = document.createElement('span');   // jinak ho flex odsune doprava
+            jm.append(avatarEl(data.vlastnik, 22), ` ${data.vlastnik.jmeno} (vlastník)`);
+            v.appendChild(jm);
             box.appendChild(v);
           }
           data.clenove.forEach(c => {
@@ -1741,7 +1744,26 @@ function openCreateModal() {
                 if (!res.ok || !d.ok) { setShareFeedback(d.error || 'Nepovedlo se.', 'error'); return; }
                 nactiCleny(id);
               });
-              radek.appendChild(b);
+              // Vlastnictví jde předat jen členovi - novému vlastníkovi se nic nepřipočte,
+              // zpěvník se už do jeho místa počítá (zabrane_misto).
+              const pr = document.createElement('button');
+              pr.type = 'button';
+              pr.className = 'btn';
+              pr.textContent = 'Předat vlastnictví';
+              pr.setAttribute('data-napoveda', 'Vlastník zve ke společným úpravám a ukončuje je. Dosavadní vlastník zůstane mezi členy.');
+              pr.addEventListener('click', async () => {
+                if (!(await window.showConfirm(`Předat vlastnictví zpěvníku uživateli ${c.jmeno}? Ke společným úpravám pak bude zvát a ukončovat je nový vlastník. Zpěvník dál zůstane mezi Mými zpěvníky ke společným úpravám.`, 'Předat'))) return;
+                const res = await fetch(`/api/zpevnik/${encodeURIComponent(id)}/clenove/${c.id}/predat`, { method: 'POST' });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.ok) { setShareFeedback(d.error || 'Vlastnictví se nepodařilo předat.', 'error'); return; }
+                // Nabídka dlaždice (Smazat, Sdílet) závisí na vlastnictví - stránka znovu.
+                window.potvrzeni(`Vlastníkem zpěvníku je teď ${c.jmeno}.`, { poNacteni: true });
+                location.reload();
+              });
+              const akce = document.createElement('span');
+              akce.className = 'share-clen-akce';
+              akce.append(pr, b);
+              radek.appendChild(akce);
             }
             box.appendChild(radek);
           });
@@ -1838,6 +1860,20 @@ function openCreateModal() {
 
     document.querySelectorAll('.btn-kopie').forEach(btn => {
       btn.addEventListener('click', () => duplikuj({ id: btn.dataset.bookId, title: btn.dataset.bookTitle || 'zpěvník' }));
+    });
+
+    // Ikona sdílení na dlaždici otevře totéž okno jako Sdílet v nabídce. Visí v odkazu
+    // na zpěvník, proto preventDefault. Zamčená dlaždice Sdílet nemá - pak nic.
+    document.querySelectorAll('.shared-indicator').forEach(ikona => {
+      const otevri = (event) => {
+        const btn = ikona.closest('.songbook-card')?.querySelector('.btn-share');
+        if (!btn) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openShareModalFor(btn);
+      };
+      ikona.addEventListener('click', otevri);
+      ikona.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') otevri(e); });
     });
 
     document.querySelectorAll('.btn-share').forEach(btn => {

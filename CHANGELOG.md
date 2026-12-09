@@ -12,6 +12,14 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.9.0 · 9. 12. 2026
+
+- Vlastnictví společného zpěvníku jde předat jinému členovi (Sdílet → Předat
+  vlastnictví). Dosavadní vlastník zůstane mezi členy, místo v limitu se nikomu nemění.
+- Klik na ikonu sdílení na dlaždici otevře okno Sdílet se seznamem členů.
+- V okně Sdílet je jméno vlastníka zarovnané vlevo jako ostatní.
+- Účty správců se v seznamech sdílení na dlaždicích zobrazují jako ostatní.
+
 ## 3.8.1 · 9. 12. 2026
 
 - Lišta webu: aktuální stránka v rámečku, Naše zpěvníky s jemnou výplní. Odkazy se

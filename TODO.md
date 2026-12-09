@@ -1019,6 +1019,14 @@ kdo maže.
 
 ## Velké projekty na později
 
+- [ ] **Redesign celého webu (modernější vzhled)** - Aleš 9. 12., až po současné várce.
+  Postup: 1) Aleš pošle 2-3 weby/aplikace, které se mu líbí, a co mu dnes vadí;
+  2) návrh v Claude Design pro Moje zpěvníky, čtečku a editor stran + pravidla vzhledu
+  (barvy, písmo, rozestupy, zaoblení, stíny); 3) převod po stránkách přes CSS proměnné
+  (motivy už je mají), předtím uklidit inline styly v šablonách (hlavně my_songbooks);
+  4) hlídat motivy a tmavý režim, telefon, editor stran jen uhladit; testy rozvržení
+  se budou muset částečně upravit.
+
 > Nezačínat, dokud nejsou hotové a odladěné úkoly výš. Zapsané, ať se na ně nezapomene.
 
 - [ ] **vlastní textově-grafický editor písní s akordy** (13. 10.). Dnes je píseň

@@ -405,14 +405,13 @@ def main():
             zkontroluj(dp.locator(".shared-indicator").count() > 0,
                        "je co změřit - sdílený zpěvník na dotyku")
             if dp.locator(".shared-indicator").count():
+                # Ťuknutí otevře okno Sdílet (jako v nabídce), ne jen bublinu.
                 dp.tap(".shared-indicator")
-                dp.wait_for_timeout(300)
-                stav = dp.evaluate(STAV)
-                zkontroluj(not stav["skryta"] and "Společné úpravy" in stav["text"],
-                           "ťuknutí na ikonu sdílení vypíše, s kým", stav["text"][:40])
-                dp.tap(".shared-indicator")
-                dp.wait_for_timeout(300)
-                zkontroluj(skryta(), "druhé ťuknutí ji zase schová")
+                dp.wait_for_selector("#share-clenove:not([hidden]) .share-clen")
+                zkontroluj(dp.url == adresa and "Společné úpravy" in dp.inner_text("#share-clenove"),
+                           "ťuknutí na ikonu sdílení otevře okno Sdílet se členy",
+                           dp.inner_text("#share-clenove")[:120].replace("\n", " | "))
+                dp.click("#share-cancel-btn")
             misto = dp.evaluate("""() => {
               const m = document.querySelector('.misto-zpevniku');
               if (!m) return null;

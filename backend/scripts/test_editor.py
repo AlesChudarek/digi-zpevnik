@@ -564,7 +564,29 @@ def main():
     u4.post(f"/api/oznameni/{oz[0][0]}/ponechat")
     zkontroluj(not oznameni(4) and nove[0] in knihy(4), "Ponechat: upozornění zmizí, kopie zůstane")
 
+    # Předání vlastnictví členovi: dosavadní vlastník zůstane členem, místo se nemění.
     pozvi_a_prijmi(u3, spolecny, 4, EMAIL4)
+    def vlastnik_knihy(kid):
+        with A.app.app_context():
+            return A.db.session.get(A.Songbook, kid).owner_id
+    r = u3.post(f"/api/zpevnik/{spolecny}/clenove/5/predat")
+    zkontroluj(r.status_code == 404, "předat jde jen členovi", r.status_code)
+    r = u4.post(f"/api/zpevnik/{spolecny}/clenove/3/predat")
+    zkontroluj(r.status_code == 403, "předává jen vlastník", r.status_code)
+    with A.app.app_context():
+        misto_pred = (A.zabrane_misto(3), A.zabrane_misto(4))
+    r = u3.post(f"/api/zpevnik/{spolecny}/clenove/4/predat")
+    with A.app.app_context():
+        misto_po = (A.zabrane_misto(3), A.zabrane_misto(4))
+    zkontroluj(r.status_code == 200 and vlastnik_knihy(spolecny) == 4 and clen(3, spolecny)
+               and not clen(4, spolecny) and misto_pred == misto_po,
+               "vlastnictví přejde, předávající zůstane členem, místo se nezmění",
+               (r.status_code, misto_pred, misto_po))
+    r = u3.get(f"/api/zpevnik/{spolecny}/clenove").get_json()
+    zkontroluj(not r["jsem_vlastnik"] and r["vlastnik"]["id"] == 4, "okno sdílení ukáže nového vlastníka", r)
+    r = u4.post(f"/api/zpevnik/{spolecny}/clenove/3/predat")
+    zkontroluj(r.status_code == 200 and vlastnik_knihy(spolecny) == 3 and clen(4, spolecny),
+               "a zase zpátky")
     pred_knihy = knihy(4)
     r = u4.delete(f"/api/my-songbooks/{spolecny}")
     zkontroluj(r.status_code == 200 and not clen(4, spolecny) and knihy(4) == pred_knihy

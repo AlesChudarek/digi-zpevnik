@@ -2598,7 +2598,6 @@ def my_songbooks():
             db.select(UserSongbookAccess.songbook_id, User)
             .join(User, UserSongbookAccess.user_id == User.id)
             .where(UserSongbookAccess.songbook_id.in_(book_ids))
-            .where(User.role != 'admin')
         ).all()
         for songbook_id, u in shared_rows:
             if u.email:
@@ -2609,7 +2608,6 @@ def my_songbooks():
             db.select(Songbook.id, User)
             .join(User, Songbook.owner_id == User.id)
             .where(Songbook.id.in_(book_ids))
-            .where(User.role != 'admin')
         ).all()
         for songbook_id, u in owner_rows:
             if u.email:
@@ -2774,6 +2772,25 @@ def odeber_clena(songbook_id, user_id):
         return jsonify({'ok': False, 'error': 'Tenhle uživatel zpěvník neupravuje.'}), 404
     predej_kopie_clenum(sb, f"Vlastník ({current_user.email}) ukončil společné úpravy "
                             "zpěvníku „{nazev}“.", jen=user_id)
+    db.session.commit()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/zpevnik/<songbook_id>/clenove/<int:user_id>/predat', methods=['POST'])
+@login_required
+def predej_vlastnictvi(songbook_id, user_id):
+    """Vlastník předá zpěvník členovi společných úprav a sám zůstane členem. Místo se
+    nikomu nemění - zpěvník se počítá vlastníkovi i členům stejně (zabrane_misto)."""
+    sb = db.session.get(Songbook, songbook_id)
+    if sb is None or sb.owner_id != current_user.id:
+        return jsonify({'ok': False, 'error': 'Vlastnictví předává jen vlastník zpěvníku.'}), 403
+    clen = UserSongbookAccess.query.filter_by(songbook_id=sb.id, user_id=user_id).first()
+    if clen is None:
+        return jsonify({'ok': False, 'error': 'Vlastnictví jde předat jen členovi společných úprav.'}), 404
+    db.session.delete(clen)
+    Pozvanka.query.filter_by(songbook_id=sb.id, komu_id=user_id).delete()
+    sb.owner_id = user_id
+    db.session.add(UserSongbookAccess(user_id=current_user.id, songbook_id=sb.id, permission='edit'))
     db.session.commit()
     return jsonify({'ok': True})
 
