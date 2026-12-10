@@ -163,6 +163,11 @@
       <button type="button" class="ikona" data-prikaz="transp-dolu" data-napoveda="Všechny akordy strany o půltón níž" aria-label="Transponovat níž"><svg><use href="#i-becko"/></svg></button>
       <button type="button" class="ikona" data-prikaz="transp-nahoru" data-napoveda="Všechny akordy strany o půltón výš" aria-label="Transponovat výš"><svg><use href="#i-krizek"/></svg></button>
     </div>
+    {# Volný akord (klik mimo text s nástrojem Akord): podklad nových, nebo vybraného. #}
+    <div class="skupina" id="akord-podklad" hidden>
+      <label class="zaskrt-v-liste" data-napoveda="Volný akord s podkladem zakryje, co je pod ním (třeba akord na skenu). Tažením se vybere plocha podkladu."><input type="checkbox" id="akord-pozadi" checked> S podkladem</label>
+      <label class="pole-v-liste" data-napoveda="Barva podkladu volného akordu">Barva <input type="color" id="akord-pozadi-barva" value="#ffffff" aria-label="Barva podkladu akordu"></label>
+    </div>
     <div class="skupina" id="vybrany-akord" hidden>
       <label class="pole-v-liste">Velikost
         <span class="s-jednotkou"><input type="number" id="akord-velikost" min="40" max="300" step="10" value="100"> %</span>
@@ -218,6 +223,7 @@
     {# Víc vybraných prvků (Shift+klik, výběr obdélníkem): vyber-vice.js. #}
     <div class="skupina" data-pro="vice">
       <button type="button" class="ikona" id="vice-duplikovat" data-napoveda="Duplikovat vybrané (Ctrl+D)" aria-label="Duplikovat"><svg><use href="#i-duplikovat"/></svg></button>
+      <button type="button" class="s-popisem" id="vice-zarovnat" hidden data-napoveda="Vybrané volné akordy na stejnou výšku (podle akordu nejvíc vlevo)">Zarovnat na výšku</button>
       <button type="button" class="ikona" id="vice-zamek" aria-pressed="false" data-napoveda="Zamknout polohu všech vybraných prvků" aria-label="Zamknout"><svg><use href="#i-zamek"/></svg></button>
       <button type="button" class="s-popisem nebezpecne" id="vice-smazat" data-napoveda="Smazat vybrané prvky (Delete); zamčené zůstanou">Smazat</button>
     </div>

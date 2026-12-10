@@ -1551,6 +1551,118 @@ def test_zamcene_propadaji(page):
     page.keyboard.press('Escape')
 
 
+def test_volne_akordy(page):
+    """Volný akord nad skenem: nástroj Akord tahem vloží akord s podkladem, klikem bez
+    podkladu, transpozice, přichycení na výšku, Zarovnat na výšku, čtečka, PDF a kapátko
+    (barva z původního skenu, i na kraji prvku)."""
+    print('\n── volné akordy a kapátko ──')
+    J = page.evaluate
+    puvodni = J("navrhStrany.view.state.doc.toJSON()")
+    # „Sken“: žlutý papír s černým obdélníkem (px 40-70 × 40-60 z 296 × 420 = 20-35 × 20-30 mm).
+    sken = J("""(() => { const c = document.createElement('canvas'); c.width = 296; c.height = 420;
+      const g = c.getContext('2d'); g.fillStyle = '#f3e9c8'; g.fillRect(0, 0, 296, 420);
+      g.fillStyle = '#000000'; g.fillRect(40, 40, 30, 20); return c.toDataURL('image/png'); })()""")
+    J("""(src) => { const v = navrhStrany.view, S = navrhStrany.schema;
+      const doc = S.nodes.doc.create(null, [S.nodes.obrazek.create({ src, x: 0, y: 0, w: 148, h: 210, podklad: true, zamceno: true })]);
+      v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, doc.content)); }""", sken)
+    page.wait_for_timeout(200)
+    volne = lambda: J("""(() => { const o = []; navrhStrany.view.state.doc.forEach((n, pos) => {
+      if (n.type.name === 'volnyAkord') o.push({ pos, ...n.attrs }); }); return o; })()""")
+
+    def bod(xmm, ymm):
+        return J(f"""(() => {{ const r = document.getElementById('stranka').getBoundingClientRect(); const k = 96 / 25.4 * navrhStrany.meritko();
+          return [r.left + {xmm} * k, r.top + {ymm} * k]; }})()""")
+
+    J("navrhStrany.prepniRezimAkordu(true)")
+    page.check('#akord-pozadi')
+    (x0, y0), (x1, y1) = bod(20, 20), bod(36, 28)
+    page.mouse.move(x0, y0); page.mouse.down(); page.mouse.move(x1, y1, steps=5); page.mouse.up()
+    page.wait_for_timeout(100)
+    page.keyboard.type('Ami'); page.keyboard.press('Enter'); page.wait_for_timeout(100)
+    v = volne()
+    ok('nástroj Akord: tah mimo text vloží volný akord s bílým podkladem přes taženou plochu',
+       len(v) == 1 and v[0]['n'] == 'Ami' and v[0]['pozadi'] and v[0]['barva'] == '#ffffff'
+       and abs(v[0]['w'] - 16) < 0.3 and abs(v[0]['h'] - 8) < 0.3, v)
+    stred = J("""(() => { const d = document.querySelector('.ps-volny-akord'), a = d.querySelector('.akord').getBoundingClientRect(), r = d.getBoundingClientRect();
+      return [Math.round(a.left + a.width / 2 - r.left - r.width / 2), Math.round(a.top + a.height / 2 - r.top - r.height / 2)]; })()""")
+    ok('akord je uprostřed podkladu', stred == [0, 0], stred)
+    page.keyboard.press(f'{MOD}+z'); page.wait_for_timeout(100)
+    ok('vložení je jeden krok Zpět', volne() == [])
+    page.keyboard.press(f'{MOD}+Shift+z'); page.wait_for_timeout(100)
+
+    # Se zapnutým nástrojem je podklad v liště pro další akordy - vybraný (právě vložený) se nemění.
+    J("navrhStrany.prepniRezimAkordu(true)")
+    page.uncheck('#akord-pozadi'); page.wait_for_timeout(50)
+    page.mouse.click(*bod(60, 24.5)); page.wait_for_timeout(100)
+    page.keyboard.type('C#mi7'); page.keyboard.press('Enter'); page.wait_for_timeout(100)
+    v = volne()
+    ok('odškrtnutí podkladu platí pro další akordy, vložený zůstane s podkladem',
+       len(v) == 2 and v[0]['pozadi'] and not v[1]['pozadi'], v)
+    sirky = J("""(() => { const d = document.querySelectorAll('.ps-volny-akord')[1];
+      return [d.querySelector('.akord').getBoundingClientRect().width, d.getBoundingClientRect().width]; })()""")
+    ok('akord bez podkladu: obdélník ho obepne', sirky[0] <= sirky[1] <= sirky[0] * 1.3, sirky)
+    page.click('[data-prikaz="transp-nahoru"]'); page.wait_for_timeout(100)
+    v = volne()
+    ok('transpozice strany posune i volné akordy (a obdélník bez podkladu se přizpůsobí)',
+       [a['n'] for a in v] == ['Bmi', 'Dmi7'] and v[1]['w'] < 8.7, [(a['n'], a['w']) for a in v])
+
+    J("navrhStrany.prepniRezimAkordu(false)")
+    a, b = v
+    (sx, sy) = bod(b['x'] + b['w'] / 2, b['y'] + b['h'] / 2)
+    (tx, ty) = bod(b['x'] + b['w'] / 2 + 10, a['y'] + a['h'] / 2 + 0.8)
+    page.mouse.move(sx, sy); page.mouse.down(); page.mouse.move(tx, ty, steps=6)
+    voditko = J("!document.querySelector('.voditko-akordu').hidden")
+    page.mouse.up(); page.wait_for_timeout(100)
+    v = volne()
+    stredy = [round(x['y'] + x['h'] / 2, 2) for x in v]
+    ok('tažený akord se přichytí na výšku jiného (s vodítkem)', voditko and stredy[0] == stredy[1], stredy)
+    J("""(p) => { const v = navrhStrany.view, n = v.state.doc.nodeAt(p); v.dispatch(v.state.tr.setNodeMarkup(p, null, { ...n.attrs, y: n.attrs.y + 3 })); }""", v[1]['pos'])
+    page.keyboard.down('Shift')
+    r = J("(() => { const r = document.querySelectorAll('.ps-volny-akord')[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    page.mouse.click(*r)
+    page.keyboard.up('Shift')
+    page.wait_for_timeout(100)
+    ok('dva vybrané volné akordy nabídnou Zarovnat na výšku', J("!document.getElementById('vice-zarovnat').hidden"))
+    page.click('#vice-zarovnat'); page.wait_for_timeout(100)
+    v = volne()
+    stredy = [round(x['y'] + x['h'] / 2, 2) for x in v]
+    ok('Zarovnat na výšku: oba na výšce akordu vlevo', stredy[0] == stredy[1], stredy)
+
+    zdroj = J("navrhStrany.zdroj()")
+    ct = J("""(z) => { const k = navrhStrany.vykresliStranu(z); document.body.appendChild(k);
+      const o = [...k.querySelectorAll('.ps-volny-akord')].map((d) => [getComputedStyle(d.querySelector('.akord'), '::before').content,
+        d.classList.contains('s-pozadim'), getComputedStyle(d.querySelector('.ps-akord-pozadi')).backgroundColor]);
+      k.remove(); return o; }""", zdroj)
+    ok('čtečka nakreslí volné akordy i s podkladem', ct == [['"Bmi"', True, 'rgb(255, 255, 255)'], ['"Dmi7"', False, 'rgba(0, 0, 0, 0)']], ct)
+    pdf = J("""async (z) => { const { pdfStrany } = await import('/static/js/strana/pdf-strany.js');
+      const { bytes } = await pdfStrany(z); return Array.from(bytes.slice(0, 5)); }""", zdroj)
+    ok('PDF strany s volnými akordy se vyrobí', bytes(pdf) == b'%PDF-', pdf)
+
+    # Kapátko: vybraný akord (nástroj vypnutý), barva podkladu ze skenu.
+    J("""(p) => { const v = navrhStrany.view; v.focus(); v.dispatch(v.state.tr.setSelection(navrhStrany.NodeSelection.create(v.state.doc, p))); }""", v[0]['pos'])
+    page.wait_for_timeout(100)
+    tl = page.locator('#akord-pozadi-barva + .kapatko')
+    ok('u barvy podkladu (a u ostatních barev) je kapátko', tl.count() == 1 and J("document.querySelectorAll('.navrh-kontext .kapatko').length") >= 3)
+    tl.click()
+    page.mouse.move(*bod(100, 150)); page.wait_for_timeout(80)
+    papir = J("document.querySelector('.kapatko-kod').textContent")
+    page.mouse.move(*bod(33.5, 28.5)); page.wait_for_timeout(80)
+    cerna = J("document.querySelector('.kapatko-kod').textContent")
+    r = J("(() => { const r = document.querySelectorAll('.ps-volny-akord')[0].getBoundingClientRect(); return [Math.ceil(r.left) + 1, Math.ceil(r.top) + 1]; })()")
+    page.mouse.move(*r); page.wait_for_timeout(80)
+    kraj = J("document.querySelector('.kapatko-kod').textContent")
+    ok('lupa kapátka čte barvu ze skenu (papír, černá) i z podkladu akordu až po kraj', [papir, cerna, kraj] == ['#f3e9c8', '#000000', '#ffffff'], [papir, cerna, kraj])
+    page.mouse.click(*bod(33.5, 28.5)); page.wait_for_timeout(100)
+    ok('klik nabere barvu do podkladu vybraného akordu a kapátko zavře',
+       volne()[0]['barva'] == '#000000' and J("!document.querySelector('.kapatko-vrstva')"), volne()[0]['barva'])
+    page.keyboard.press(f'{MOD}+z'); page.wait_for_timeout(100)
+    ok('nabraná barva jde vrátit jedním Zpět', volne()[0]['barva'] == '#ffffff', volne()[0]['barva'])
+    tl.click(); page.keyboard.press('Escape'); page.wait_for_timeout(50)
+    ok('Esc kapátko zruší', J("!document.querySelector('.kapatko-vrstva')"))
+    J("(o) => { const v = navrhStrany.view; v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, navrhStrany.schema.nodeFromJSON(o).content)); }", puvodni)
+    page.wait_for_timeout(100)
+
+
 def test_meritko_vydrzi(page):
     """Ručně nastavené přiblížení vydrží nové načtení (listování stranami), Celá strana
     ho zruší."""
@@ -1608,6 +1720,7 @@ def test_pristup(p, base):
     test_lista_neposkoci(page)
     test_zamcene_propadaji(page)
     test_meritko_vydrzi(page)
+    test_volne_akordy(page)
     page.evaluate("document.querySelector('[data-prikaz=\"sablony\"]').click()")
     page.wait_for_selector('#sablony-telo .sablona')
     ok('ukázka: okno Šablony jen se 3 šablonami pro všechny, bez ukládání vlastních',

@@ -76,7 +76,7 @@ export class VyberVice {
 
   // Může prvek do výběru? Podklad (sken) a kopie přes hřbet ne.
   static smi(node) {
-    return !!node && ['ramecek', 'obrazek', 'tvar'].includes(node.type.name) && !node.attrs.podklad && !node.attrs.presah;
+    return !!node && ['ramecek', 'obrazek', 'tvar', 'volnyAkord'].includes(node.type.name) && !node.attrs.podklad && !node.attrs.presah;
   }
 
   nastav(pozice) {

@@ -314,11 +314,27 @@ export async function pdfStrany(zdroj, { cislo = null, strana = 'P' } = {}) {
       }
     };
 
-    const prvky = [...koren.querySelectorAll('.stranka-obsah > .ps-ramecek, .stranka-obsah > .ps-obrazek, .stranka-obsah > .ps-tvar')];
+    // Volný akord: podklad jako obdélníková náplast, akord jako text (otočený s prvkem).
+    const kresliVolnyAkord = async (o) => {
+      if (o.classList.contains('s-pozadim')) kresliTvar(o);
+      await sOtocenim(o, async () => {
+        const a = o.querySelector('.akord');
+        if (!a || !a.firstChild) return;
+        const st = getComputedStyle(a);
+        const g = document.createRange();
+        g.selectNodeContents(a);
+        const r = g.getBoundingClientRect();
+        if (mimo(r.left, r.top, r.right, r.bottom)) return;
+        await kresliText(a.textContent, r.left - r0.left, ucari(r.top - r0.top, r.height, st), st, null, r.width);
+      });
+    };
+
+    const prvky = [...koren.querySelectorAll('.stranka-obsah > .ps-ramecek, .stranka-obsah > .ps-obrazek, .stranka-obsah > .ps-tvar, .stranka-obsah > .ps-volny-akord')];
     const vrstva = (o) => parseInt(o.style.zIndex, 10) || 0;
     prvky.sort((a, b) => vrstva(a) - vrstva(b));    // sort je stabilní - shoda zůstane v pořadí
     for (const o of prvky) {
       if (o.classList.contains('ps-tvar')) kresliTvar(o);
+      else if (o.classList.contains('ps-volny-akord')) await kresliVolnyAkord(o);
       else if (o.classList.contains('ps-obrazek')) await sOtocenim(o, () => kresliObrazek(o));
       else await sOtocenim(o, () => kresliRamecek(o));
     }

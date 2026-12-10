@@ -10,7 +10,7 @@
 // nestahuje.
 
 import { DOMSerializer } from 'prosemirror';
-import { schema, dokumentZeZdroje, stylPrvku, otoceniCss } from './schema.js';
+import { schema, dokumentZeZdroje, stylPrvku, otoceniCss, obsahVolnehoAkordu, nastavVolnyAkord } from './schema.js';
 import { znackySlok } from './sloky.js';
 import { CisloStrany } from './cislo-strany.js';
 import { prepocitej } from './kolize.js';
@@ -78,6 +78,12 @@ const serializer = (() => {
       const obsah = element('div', 'ps-ramecek-obsah');
       dom.appendChild(obsah);
       return { dom, contentDOM: obsah };
+    },
+    volnyAkord(n) {
+      const dom = element('div', 'ps-volny-akord', stylPrvku(n.attrs) + otoceniCss(n.attrs));
+      if (n.attrs.otoceni) dom.dataset.otoceni = n.attrs.otoceni;
+      nastavVolnyAkord(dom, obsahVolnehoAkordu(dom), n.attrs);
+      return dom;
     },
     obrazek(n) {
       const dom = element('div', `ps-obrazek${n.attrs.podklad ? ' ps-podklad' : ''}`, stylPrvku(n.attrs) + otoceniCss(n.attrs));

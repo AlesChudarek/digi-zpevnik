@@ -12,6 +12,16 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.11.0 · 10. 12. 2026
+
+- Volné akordy v editoru stran: akord, který nepatří k žádnému písmenu a leží kdekoli
+  na straně. S nástrojem Akord se vloží klikem mimo text, tažením přes starý akord na
+  skenu i s podkladem, který ho zakryje. Transponuje se s ostatními akordy a řídí se
+  jejich vzhledem. Při posouvání se přichytí na výšku ostatních, více vybraných srovná
+  Zarovnat na výšku.
+- Kapátko u každé barvy v editoru stran: lupa se zvětšenými pixely, barva se nabere
+  přímo ze skenu (průměr malé plošky, ať zrnitost papíru nevadí).
+
 ## 3.10.0 · 10. 12. 2026
 
 - Správce si může Náš zpěvník zkopírovat mezi Moje zpěvníky (ve správě Našich

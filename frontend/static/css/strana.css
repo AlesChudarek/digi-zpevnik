@@ -869,3 +869,46 @@ html.navrh-ukazka .nahled-cteni-obal::after { content: "UKÁZKA"; font-size: 34m
 @media (max-width: 600px) {
   .stav-ulozeni { display: none; }
 }
+
+/* --- volný akord (volny-akord.js) ------------------------------------------------- */
+/* Akord uprostřed svého obdélníku; podklad (s-pozadim) ho vyplní barvou. Bez podkladu je
+   obdélník jen pro klik a výběr. */
+.ps-volny-akord { position: absolute; box-sizing: border-box; cursor: move; }
+.ps-volny-akord > .ps-akord-pozadi { position: absolute; inset: 0; pointer-events: none; }
+.ps-volny-akord > .akord {
+  left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); cursor: inherit; pointer-events: none;
+}
+.ps-volny-akord.prazdny > .akord { min-width: 1.2em; min-height: 1em; }
+.ps-volny-akord.vybrany, .ps-volny-akord.tazeny, .ps-volny-akord.ve-vyberu { outline: calc(1.5px / var(--meritko)) solid #1a73e8; }
+.ps-volny-akord.zamceny { cursor: default; }
+@media (hover: hover) { .navrh .ps-volny-akord:not(.vybrany):hover { outline: calc(1px / var(--meritko)) dashed rgba(26, 115, 232, 0.7); } }
+/* S nástrojem Akord je vidět obrys všech volných akordů (kde už nějaký je). */
+.navrh.rezim-akordu .ps-volny-akord { outline: calc(1px / var(--meritko)) dashed rgba(26, 115, 232, 0.55); }
+/* Bez podkladu se velikost nemění (obdélník obepíná akord) - jen přesun a otočení. */
+.ps-uchyty[data-druh="akord"]:not(.s-pozadim) .ps-uchyt:not(.ps-uchyt-otoc) { display: none; }
+.ps-cteni .ps-volny-akord { cursor: default; outline: none !important; }
+.nahled-volneho-akordu { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box;
+  border: calc(1.5px / var(--meritko)) dashed #1a73e8; background: rgba(26, 115, 232, 0.08); }
+.nahled-volneho-akordu[hidden] { display: none; }
+.voditko-akordu { position: absolute; z-index: 4; height: 0; border-top: 1px dashed #e91e63; pointer-events: none; }
+.voditko-akordu[hidden] { display: none; }
+
+/* --- kapátko (kapatko.js) -------------------------------------------------------- */
+.kapatko {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
+  border: 1px solid var(--panel-border, #d0d0d0); border-radius: 6px; background: #fff; cursor: pointer; flex: 0 0 auto;
+  vertical-align: middle; margin-left: 2px;
+}
+.kapatko svg { width: 16px; height: 16px; fill: #333; }
+@media (hover: hover) { .kapatko:hover { background: #f0f4ff; } }
+.kapatko-vrstva { position: fixed; inset: 0; z-index: 10000; cursor: crosshair; }
+.kapatko-lupa {
+  position: fixed; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  pointer-events: none;
+}
+.kapatko-lupa canvas {
+  width: 121px; height: 121px; border-radius: 50%; border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3); image-rendering: pixelated; background: #ccc;
+}
+.kapatko-kod { font: 600 12px/1.4 ui-monospace, Menlo, monospace; background: rgba(0, 0, 0, 0.75); color: #fff; padding: 1px 6px; border-radius: 4px; }
+.kapatko-lupa.mimo canvas { opacity: 0.4; }

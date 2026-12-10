@@ -1510,4 +1510,9 @@ kdo maže.
               ukazuje jen jednu stranu; sjednotit „+ Přidat stranu“ s „+“ mezi stranami;
               miniatura obálky v editoru zpěvníku místo názvu souboru
 
+### Rozpoznání akordů na skenu (navazuje na volné akordy)
+Sken písně projde rozpoznáním textu, najdou se akordy (krátká slova jako G, Ami, D7 nad
+řádky) a nabídnou se volné akordy s podkladem přes ně - autor je jen odsouhlasí nebo
+opraví. Samostatný projekt; až po volných akordech a kapátku (10. 12. 2026).
+
 ## Rucne pridane - pokud tohle cte llm, prepis todo pod timto nadpisem do spravne kategorie

@@ -23,6 +23,8 @@ import { FORMATY, cssStylu, nastavAkordy, vykresliStranu, dokonciStranu, obrazek
 import { prepocitej } from './kolize.js';
 import { NastrojNaplasti, NastrojTextu } from './naplast.js';
 import { transponuj } from './akordy.js';
+import { VolneAkordy, pluginVolnychAkordu, zarovnejNaVysku, pocetVolnych, obepni } from './volny-akord.js';
+import { napojKapatka } from './kapatko.js';
 
 const N = schema.nodes;
 const M = schema.marks;
@@ -498,6 +500,15 @@ const ovladac = new OvladacAkordu(obal, {
   priZmene: () => naplanujPrepocet(),
 });
 
+// Volné akordy (volny-akord.js). Podklad nových akordů je v liště nástroje Akord
+// a pamatuje se v prohlížeči.
+const KLIC_PODKLADU = 'navrh-akord-podklad';
+const volne = new VolneAkordy({
+  obal, stranka, meritko: () => meritko, rezimAkordu: () => rezimAkordu,
+  podklad: () => ({ pozadi: el('akord-pozadi').checked, barva: el('akord-pozadi-barva').value }),
+  poZmene: () => aktualizujListu(),
+});
+
 let zaloha = null;
 if (KONTEXT && KONTEXT.navrh) {
   try {
@@ -542,7 +553,8 @@ const vrstvaUchytu = () => {
   return v;
 };
 const prvek = (n, v, g) => new PrvekView(n, v, g, { meritko: () => meritko, rozmer: plocha, presah: () => format().sirka, vrstvaUchytu,
-  priTahu: () => ovladac.prekresliSpojnici() });
+  priTahu: () => ovladac.prekresliSpojnici(),
+  upravAkord: (pos) => volne.otevri(pos), prichytAkord: (pv, nove, vypnout) => volne.prichyt(pv, nove, vypnout) });
 
 // Protější strana pro úpravu ve dvojstraně: rozdělaná z prohlížeče (ke stejné verzi),
 // uložená verze, sken jako podklad, nebo prázdná strana - stejně jako při otevření samotné.
@@ -717,7 +729,7 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
   state: EditorState.create({
     doc: docStart,
     plugins: [
-      pluginAkordu(ovladac), pluginSlok({ role, stranaPrvku: (n) => stranaUzlu(n) }), pluginPrazdnych({ role }), history(), klavesy, keymap(baseKeymap),
+      pluginAkordu(ovladac), pluginVolnychAkordu(volne), pluginSlok({ role, stranaPrvku: (n) => stranaUzlu(n) }), pluginPrazdnych({ role }), history(), klavesy, keymap(baseKeymap),
       new Plugin({ appendTransaction: (trs, _, novy) => (trs.some((t) => t.docChanged) ? normalizujStyly(novy) : null) }),
     ],
   }),
@@ -727,6 +739,7 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
     ramecek: prvek,
     obrazek: prvek,
     tvar: prvek,
+    volnyAkord: prvek,
   },
   clipboardTextSerializer: (slice) => textZUzlu(slice.content),
   clipboardTextParser: vlozenyText,
@@ -764,6 +777,7 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
   },
 });
 ovladac.pripoj(view);
+volne.pripoj(view);
 vice = new VyberVice({ view, stranka, meritko: () => meritko, rozmer: plocha, presah: () => format().sirka, vrstvaUchytu,
   priZmene: () => {}, priTahu: () => ovladac.prekresliSpojnici() });
 
@@ -1875,7 +1889,7 @@ function nahledSablony(zdroj) {
 function jePrazdnaStrana() {
   let prazdna = true;
   view.state.doc.descendants((n) => {
-    if (n.isText || n.type === N.obrazek || n.type === N.tvar || n.type === N.akord) prazdna = false;
+    if (n.isText || n.type === N.obrazek || n.type === N.tvar || n.type === N.akord || n.type === N.volnyAkord) prazdna = false;
     return prazdna;
   });
   return prazdna;
@@ -2473,9 +2487,12 @@ function transponujVse(pultony) {
   const { state } = view;
   let tr = closeHistory(state.tr);
   state.doc.descendants((n, pos) => {
-    if (n.type === N.akord) {
+    if (n.type === N.akord || n.type === N.volnyAkord) {
       const novy = transponuj(n.attrs.n, pultony, nastaveni.notace);
-      if (novy !== n.attrs.n) tr = tr.setNodeMarkup(pos, null, { ...n.attrs, n: novy });
+      if (novy === n.attrs.n) return;
+      // Volný akord bez podkladu obepne nový název (C -> C#).
+      const attrs = n.type === N.volnyAkord ? obepni(stranka, { ...n.attrs, n: novy }) : { ...n.attrs, n: novy };
+      tr = tr.setNodeMarkup(pos, null, attrs);
     }
   });
   if (tr.docChanged) view.dispatch(tr);
@@ -2568,6 +2585,7 @@ function obnovSlokyVPanelu(vynutit = false) {
 // nástrojů fokus neberou, takže by pole zůstalo otevřené.
 function zapisAkord() {
   if (ovladac.upravovany != null) ovladac.potvrdPole({ vratFokus: false });
+  if (volne.upravovany != null) volne.potvrd({ vratFokus: false });
 }
 
 const PRIKAZY = {
@@ -2755,9 +2773,22 @@ function aktualizujListu() {
 
   // Kontextová lišta: vybraný akord, obrázek, náplast.
   const sel = state.selection;
-  const vybrany = sel instanceof NodeSelection && sel.node.type === N.akord ? sel : null;
+  const vybrany = sel instanceof NodeSelection && (sel.node.type === N.akord || sel.node.type === N.volnyAkord) ? sel : null;
   el('vybrany-akord').hidden = !vybrany;
   if (vybrany) el('akord-velikost').value = vybrany.node.attrs.vel || 100;
+  // Volný akord: „Výchozí poloha“ nemá k čemu (není znak), podklad je jeho vlastní.
+  // Se zapnutým nástrojem platí podklad v liště pro nové akordy - právě vložený akord je
+  // vybraný a změna pro další by jinak přepsala i jeho.
+  const volny = vybrany && vybrany.node.type === N.volnyAkord ? vybrany.node : null;
+  el('akord-vychozi').hidden = !!volny;
+  // S kurzorem v textu se do lišty nevejde vedle formátování (a klik vkládá akord
+  // k písmenu) - volby podkladu jsou vidět nad skenem, prázdným místem a u volného akordu.
+  el('akord-podklad').hidden = !(volny || (rezimAkordu && druhVyberu(state) !== 'text'));
+  el('akord-podklad').dataset.napoveda = rezimAkordu ? 'Podklad dalších vkládaných akordů' : 'Podklad vybraného akordu';
+  if (volny && !rezimAkordu) {
+    el('akord-pozadi').checked = !!volny.attrs.pozadi;
+    if (document.activeElement !== el('akord-pozadi-barva')) el('akord-pozadi-barva').value = volny.attrs.barva;
+  } else nactiPodklad();
   const obrazek = sel instanceof NodeSelection && sel.node.type === N.obrazek ? sel.node : null;
   el('vybrany-obrazek').hidden = !obrazek;
   const tvar = sel instanceof NodeSelection && sel.node.type === N.tvar ? sel.node : null;
@@ -2823,6 +2854,7 @@ function druhVyberu(state) {
   if (sel instanceof NodeSelection) {
     const t = sel.node.type;
     if (t === N.akord) return 'akord';
+    if (t === N.volnyAkord) return 'volny-akord';
     if (t === N.obrazek) return 'obrazek';
     if (t === N.tvar) return 'naplast';
     if (t === N.ramecek) return 'ramecek';
@@ -2836,7 +2868,7 @@ const NAZVY_TVARU = { obdelnik: 'Obdélník', elipsa: 'Elipsa', trojuhelnik: 'Tr
 const zapnutyNastroj = () => (naplast?.aktivni ? 'naplast' : nastrojTextu?.aktivni ? 'text' : rezimAkordu ? 'akord' : null);
 const cisloMm = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 const POPISY_VYBERU = {
-  text: ['i-ramecek', 'Text'], ramecek: ['i-ramecek', 'Rámeček'], akord: ['i-akord', 'Akord'],
+  text: ['i-ramecek', 'Text'], ramecek: ['i-ramecek', 'Rámeček'], akord: ['i-akord', 'Akord'], 'volny-akord': ['i-akord', 'Volný akord'],
   obrazek: ['i-obrazek', 'Obrázek'], podklad: ['i-obrazek', 'Podklad strany'], naplast: ['i-naplast', 'Náplast'],
   nic: ['i-jedna-strana', 'Strana'], cislo: ['i-cislo', 'Číslo strany'], vice: ['i-vrstvy', 'Více prvků'], 'nova-naplast': ['i-naplast', 'Nová náplast'], 'novy-ramecek': ['i-ramecek', 'Nový rámeček'],
 };
@@ -2859,7 +2891,7 @@ function obnovKontext(state) {
 
   const ukaz = new Set();
   if (druh === 'text' && nastroj !== 'naplast' && nastroj !== 'text') ukaz.add('text');
-  if (nastroj === 'akord' || druh === 'akord') ukaz.add('akordy');
+  if (nastroj === 'akord' || druh === 'akord' || druh === 'volny-akord') ukaz.add('akordy');
   if (druh === 'nic' && !nastroj) ukaz.add('strana');
   if (druh === 'vice') ukaz.add('vice');
   const p = zvlastniVyber ? null : prvekVyberu(state);
@@ -2888,9 +2920,10 @@ function obnovKontext(state) {
   const sel = state.selection;
   const pocetVice = druh === 'vice' ? vice.pozice.length : 0;
   const prvku = (n) => `${n} ${n < 5 ? 'prvky' : 'prvků'}`;
-  stitek.querySelector('span').textContent = druh === 'akord' && klic === 'akord' && sel.node.attrs.n ? `Akord ${sel.node.attrs.n}`
+  stitek.querySelector('span').textContent = (druh === 'akord' || druh === 'volny-akord') && klic === druh && sel.node.attrs.n ? `Akord ${sel.node.attrs.n}`
     : druh === 'vice' ? `Vybráno: ${prvku(pocetVice)}` : nazev;
   if (druh === 'vice') {
+    el('vice-zarovnat').hidden = pocetVolnych(vice.prvky()) < 2;
     const z = vice.vsechnyZamcene();
     el('vice-zamek').setAttribute('aria-pressed', String(z));
     el('vice-zamek').setAttribute('aria-label', z ? 'Odemknout' : 'Zamknout');
@@ -2903,13 +2936,14 @@ function obnovKontext(state) {
   const popis = el('navrh-popis');
   popis.classList.remove('pripravuje-zprava');
   const rozmer = (a) => `${cisloMm(a.w)} × ${cisloMm(a.h)} mm${a.otoceni ? ` · otočeno o ${Math.round(a.otoceni)}°` : ''}${a.zamceno ? ' · zamčeno' : ''}`;
-  if (nastroj === 'akord') napisPopis(popis, 'Nástroj Akord', 'klik na znak vloží akord, tažením se akord posune · Esc ukončí');
+  if (nastroj === 'akord') napisPopis(popis, 'Nástroj Akord', `klik na písmeno vloží akord k textu, klik jinam volný akord, tažení volný akord ${el('akord-pozadi').checked ? 's podkladem přes vybranou plochu' : 'uprostřed tahu'} · Esc ukončí`);
   else if (nastroj === 'naplast' && druh !== 'naplast') {
     napisPopis(popis, 'Nástroj Náplast', naplast.druh === 'volny'
       ? 'klikáním body, tvar uzavře klik na první bod, dvojklik nebo Enter · Esc ukončí'
       : `klik vloží ${{ obdelnik: 'malý obdélník', elipsa: 'malou elipsu', trojuhelnik: 'malý trojúhelník' }[naplast.druh]}, tažení větší${naplast.druh === 'trojuhelnik' ? '' : ` (se Shiftem ${naplast.druh === 'elipsa' ? 'kruh' : 'čtverec'})`} · Esc ukončí`);
   } else if (nastroj === 'text') napisPopis(popis, 'Nástroj Text', 'klik nebo tažení na straně vloží rámeček · Esc ukončí');
   else if (druh === 'akord') napisPopis(popis, `Akord ${sel.node.attrs.n || ''}`.trim(), 'tažením posunout (Alt drží znak, Shift jen vodorovně) · Delete smaže');
+  else if (druh === 'volny-akord') napisPopis(popis, `Volný akord ${sel.node.attrs.n || ''}`.trim(), `${sel.node.attrs.zamceno ? 'zamčeno' : `tažením posunout, přichytí se na výšku ostatních (Shift ne)${sel.node.attrs.pozadi ? ', úchyty mění podklad' : ''}`} · dvojklik nebo Enter přepíše · Delete smaže`);
   else if (druh === 'obrazek') napisPopis(popis, sel.node.attrs.podklad ? 'Sken strany' : 'Obrázek', `${rozmer(sel.node.attrs)}${sel.node.attrs.zamceno ? ZAMCENY_POPIS : ' · přesun tažením, velikost za rohy, otočení kolečkem pod ním'} · pravé tlačítko nabídne další`);
   else if (druh === 'naplast') napisPopis(popis, 'Náplast', `${rozmer(sel.node.attrs)}${sel.node.attrs.zamceno ? ZAMCENY_POPIS : ' · přesun tažením, velikost za úchyty, otočení kolečkem pod ní'} · pravé tlačítko nabídne další`);
   else if (druh === 'ramecek') napisPopis(popis, 'Rámeček', rozmer(sel.node.attrs));
@@ -2933,7 +2967,7 @@ function obnovKontext(state) {
   rezim.hidden = !nastroj;
   if (nastroj) {
     rezim.querySelector('use').setAttribute('href', nastroj === 'akord' ? '#i-akord' : nastroj === 'naplast' ? '#i-naplast' : '#i-ramecek');
-    rezim.querySelector('.rezim-text').textContent = nastroj === 'akord' ? 'Vložit akordy: klik na písmeno vloží akord'
+    rezim.querySelector('.rezim-text').textContent = nastroj === 'akord' ? 'Vložit akordy: klik na písmeno, nebo kamkoli (volný akord)'
       : nastroj === 'text' ? 'Nástroj Text: klik nebo tažení vloží rámeček'
       : `Nástroj Náplast: ${NAZVY_TVARU[naplast.druh].toLowerCase()}`;
   }
@@ -3144,8 +3178,9 @@ function zacatekSloky(state) {
 
 function upravVybranyAkord(zmena) {
   const sel = view.state.selection;
-  if (!(sel instanceof NodeSelection) || sel.node.type !== N.akord) return;
-  const tr = view.state.tr.setNodeMarkup(sel.from, null, { ...sel.node.attrs, ...zmena });
+  if (!(sel instanceof NodeSelection) || (sel.node.type !== N.akord && sel.node.type !== N.volnyAkord)) return;
+  const attrs = { ...sel.node.attrs, ...zmena };
+  const tr = closeHistory(view.state.tr).setNodeMarkup(sel.from, null, sel.node.type === N.volnyAkord ? obepni(stranka, attrs) : attrs);
   tr.setSelection(NodeSelection.create(tr.doc, sel.from));
   view.dispatch(tr);
 }
@@ -3153,6 +3188,18 @@ function upravVybranyAkord(zmena) {
 function ukazPoradi(ukazat) {
   el('poradi-nabidka').hidden = !ukazat;
   el('poradi-tlacitko').setAttribute('aria-expanded', String(ukazat));
+}
+
+// Podklad nových volných akordů (zaškrtávátko a barva v liště) si pamatuje prohlížeč.
+function nactiPodklad() {
+  try {
+    const p = JSON.parse(localStorage.getItem(KLIC_PODKLADU) || 'null');
+    if (p) { el('akord-pozadi').checked = !!p.pozadi; el('akord-pozadi-barva').value = p.barva || '#ffffff'; }
+  } catch (_) { /* jen pohodlí */ }
+}
+function ulozPodklad() {
+  if (!rezimAkordu) return;
+  try { localStorage.setItem(KLIC_PODKLADU, JSON.stringify({ pozadi: el('akord-pozadi').checked, barva: el('akord-pozadi-barva').value })); } catch (_) { /* jen pohodlí */ }
 }
 
 function napojPanelAkordu() {
@@ -3202,6 +3249,30 @@ function napojPanelAkordu() {
   // Výběr více prvků: lišta bere fokus jen naoko (mousedown), editor zůstane bez fokusu.
   for (const id of ['vice-duplikovat', 'vice-zamek', 'vice-smazat']) el(id).addEventListener('mousedown', (e) => e.preventDefault());
   el('vice-duplikovat').addEventListener('click', () => duplikuj());
+  el('vice-zarovnat').addEventListener('mousedown', (e) => e.preventDefault());
+  el('vice-zarovnat').addEventListener('click', () => {
+    const n = zarovnejNaVysku(view, vice.prvky());
+    if (n === 0) kratkaZprava('Zarovnáno', 'akordy už jsou na jedné výšce');
+    aktualizujListu();
+  });
+  // Podklad volného akordu: u vybraného ho změní (jeden krok Zpět), jinak platí pro nové.
+  const zmenPodklad = () => {
+    ulozPodklad();
+    const sel = view.state.selection;
+    if (!rezimAkordu && sel instanceof NodeSelection && sel.node.type === N.volnyAkord) {
+      upravVybranyAkord({ pozadi: el('akord-pozadi').checked, barva: el('akord-pozadi-barva').value });
+    }
+    aktualizujListu();
+  };
+  el('akord-pozadi').addEventListener('change', zmenPodklad);
+  el('akord-pozadi-barva').addEventListener('change', zmenPodklad);
+  el('akord-pozadi-barva').addEventListener('input', (e) => {
+    const sel = view.state.selection;
+    if (!rezimAkordu && sel instanceof NodeSelection && sel.node.type === N.volnyAkord && sel.node.attrs.pozadi) {
+      const d = view.nodeDOM(sel.from)?.querySelector('.ps-akord-pozadi');
+      if (d) d.style.background = e.target.value;
+    }
+  });
   el('vice-zamek').addEventListener('click', () => { vice.prepniZamek(); aktualizujListu(); });
   el('vice-smazat').addEventListener('click', () => smazVybrane());
   el('prvek-zamek').addEventListener('click', () => {
@@ -3477,6 +3548,8 @@ if (KONTEXT && el('pisen-pridat')) {
   vykresliPisne();
 }
 napojPanelAkordu();
+// Kapátko u polí barvy v liště a v panelu (kapatko.js).
+napojKapatka(stranka, () => meritko, [koren.querySelector('.navrh-kontext'), ...koren.querySelectorAll('.navrh-panel')]);
 nastavVysku();
 prepniZalozku((() => {
   try { const z = localStorage.getItem(KLIC_ZALOZKY); return koren.querySelector(`[data-zalozka="${z}"]`) ? z : 'text'; } catch (_) { return 'text'; }

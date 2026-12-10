@@ -9,7 +9,7 @@
 // jen styl a teprve při puštění jde jedna transakce - celý přesun vrátí jedno „Zpět“.
 
 import { closeHistory, TextSelection, NodeSelection } from 'prosemirror';
-import { bodyTvaru, zNahore, zmenaZamku } from './schema.js';
+import { bodyTvaru, zNahore, zmenaZamku, obsahVolnehoAkordu, nastavVolnyAkord } from './schema.js';
 
 const MM_NA_PX = 96 / 25.4;
 const MIN_MM = 8;
@@ -32,11 +32,13 @@ export class PrvekView {
     // Tvar (náplast): barevný obdélník - chová se jako obrázek (vybírá se klikem, smí
     // přesahovat okraj), jen bez obrázku a s volným poměrem stran.
     this.jeTvar = node.type.name === 'tvar';
-    this.jeAtom = this.jeObrazek || this.jeTvar;
-    const nazev = this.jeObrazek ? 'obrázek' : this.jeTvar ? 'náplast' : 'rámeček';
+    // Volný akord (volny-akord.js): táhne se za celou plochu, úchyty mění podklad.
+    this.jeAkord = node.type.name === 'volnyAkord';
+    this.jeAtom = this.jeObrazek || this.jeTvar || this.jeAkord;
+    const nazev = this.jeObrazek ? 'obrázek' : this.jeTvar ? 'náplast' : this.jeAkord ? 'akord' : 'rámeček';
 
     this.dom = document.createElement('div');
-    this.dom.className = this.jeObrazek ? 'ps-obrazek' : this.jeTvar ? 'ps-tvar' : 'ps-ramecek';
+    this.dom.className = this.jeObrazek ? 'ps-obrazek' : this.jeTvar ? 'ps-tvar' : this.jeAkord ? 'ps-volny-akord' : 'ps-ramecek';
     this.dom.prvekView = this;    // tažení prvku pod jiným (Alt+klik, navrh.js)
 
     this.lista = document.createElement('div');
@@ -58,7 +60,7 @@ export class PrvekView {
     this.uchyty = document.createElement('div');
     this.uchyty.className = 'ps-uchyty';
     this.uchyty.contentEditable = 'false';
-    this.uchyty.dataset.druh = this.jeObrazek ? 'obrazek' : this.jeTvar ? 'tvar' : 'ramecek';
+    this.uchyty.dataset.druh = this.jeObrazek ? 'obrazek' : this.jeTvar ? 'tvar' : this.jeAkord ? 'akord' : 'ramecek';
     this.uchyty.prvekView = this;
     const stopka = document.createElement('div');
     stopka.className = 'ps-otoc-stopka';
@@ -70,6 +72,7 @@ export class PrvekView {
       if (u === 'otoc') d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
       d.dataset.uchyt = u;
       d.title = u === 'otoc' ? 'Otočit (se Shiftem po 15°)'
+        : this.jeAkord ? 'Změnit velikost podkladu'
         : this.jeObrazek ? 'Změnit velikost (se Shiftem i poměr stran)' : 'Změnit velikost (u rohu se Shiftem ve stejném poměru)';
       this.uchyty.appendChild(d);
     }
@@ -110,6 +113,19 @@ export class PrvekView {
       this.dom.append(this.svg, this.nadech, this.zamek);
       this.polygon.addEventListener('pointerdown', (e) => this.zacni(e, 'presun'));
       this.polygon.addEventListener('dblclick', (e) => this.pridejBod(e));
+    } else if (this.jeAkord) {
+      this.dom.contentEditable = 'false';
+      this.casti = obsahVolnehoAkordu(this.dom);
+      this.dom.append(this.zamek);
+      this.dom.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.ps-zamek')) return;
+        this.zacni(e, 'presun');
+      });
+      this.dom.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.volby.upravAkord) this.volby.upravAkord(this.getPos());
+      });
     } else {
       this.contentDOM = document.createElement('div');
       this.contentDOM.className = 'ps-ramecek-obsah';
@@ -153,6 +169,7 @@ export class PrvekView {
       if (d.dataset.uchyt === 'otoc') continue;
       d.style.cursor = KURZORY[(SMERY[d.dataset.uchyt] + Math.round((a.otoceni || 0) / 45) + 8) % 4];
     }
+    if (this.jeAkord) nastavVolnyAkord(this.dom, this.casti, a);
     if (this.jeTvar) {
       this.polygon.setAttribute('points', bodyTvaru(a.body));
       this.polygon.setAttribute('fill', a.barva);
@@ -167,7 +184,7 @@ export class PrvekView {
     if (this.uchyty.parentNode === this.dom) return;
     const s = this.dom.style, u = this.uchyty.style;
     u.left = s.left; u.top = s.top; u.width = s.width; u.height = s.height; u.transform = s.transform;
-    for (const t of ['vybrany', 'aktivni', 'tazeny', 'zamceny', 'ps-presah', 'ps-podklad']) {
+    for (const t of ['vybrany', 'aktivni', 'tazeny', 'zamceny', 'ps-presah', 'ps-podklad', 's-pozadim']) {
       this.uchyty.classList.toggle(t, this.dom.classList.contains(t));
     }
   }
@@ -354,8 +371,8 @@ export class PrvekView {
     const { sirka, vyska } = this.volby.rozmer();
     const M = this.volby.presah ? this.volby.presah() : 0;
     const p = t.puvodni;
-    // Náplast se ladí jemněji (0,1 mm) - zakrývá i malé věci.
-    const zaokrouhli = this.jeTvar ? (x) => Math.round(x * 10) / 10 : zaokrouhliMm;
+    // Náplast a volný akord se ladí jemněji (0,1 mm) - zakrývají i malé věci.
+    const zaokrouhli = this.jeTvar || this.jeAkord ? (x) => Math.round(x * 10) / 10 : zaokrouhliMm;
     if (t.druh === 'velikost') {
       // Obrázek drží poměr stran (se Shiftem volně), ostatní naopak.
       t.nove = this.zmenVelikost(p, dx, dy, t.co, this.jeObrazek ? !e.shiftKey : e.shiftKey);
@@ -374,6 +391,8 @@ export class PrvekView {
     } else if (t.druh === 'presun') {
       t.nove.x = Math.min(Math.max(zaokrouhli(p.x + dx), -M), sirka + M - p.w);
       t.nove.y = Math.min(Math.max(zaokrouhli(p.y + dy), -M), vyska + M - p.h);
+      // Volný akord se přichytí na výšku ostatních (Shift ne) - řádek akordů na skenu.
+      if (this.jeAkord && this.volby.prichytAkord) t.nove.y = this.volby.prichytAkord(this, t.nove, e.shiftKey);
     }
     this.nastav(t.nove);
     // Tah mění jen styl, dokument až po puštění - spojnice akordů (a cokoli dalšího, co
@@ -385,8 +404,8 @@ export class PrvekView {
   // zůstane na místě. drzetPomer: roh mění obě strany ve stejném poměru. Náplast nemá
   // nejmenší velikost (i malá ploška je potřeba), rámeček a obrázek MIN_MM.
   zmenVelikost(p, dx, dy, u, drzetPomer) {
-    const min = this.jeTvar ? 0.2 : MIN_MM;
-    const zaokr = this.jeTvar ? r1 : zaokrouhliMm;
+    const min = this.jeTvar ? 0.2 : this.jeAkord ? 1 : MIN_MM;
+    const zaokr = this.jeTvar || this.jeAkord ? r1 : zaokrouhliMm;
     const sx = u.includes('e') ? 1 : u.includes('w') ? -1 : 0;
     const sy = u.includes('s') ? 1 : u.includes('n') ? -1 : 0;
     const uhel = (p.otoceni || 0) * Math.PI / 180, cos = Math.cos(uhel), sin = Math.sin(uhel);
@@ -445,6 +464,7 @@ export class PrvekView {
     window.removeEventListener('keydown', this._esc, true);
     this.dom.classList.remove('tazeny');
     this.tah = null;
+    if (this.jeAkord && this.volby.prichytAkord) this.volby.prichytAkord(this, null);
   }
 
   odstran() {

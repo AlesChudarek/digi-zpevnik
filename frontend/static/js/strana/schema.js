@@ -121,6 +121,27 @@ const attrsPolohy = { otoceni: { default: 0 }, zamceno: { default: false } };
 const domPolohy = (a) => ({ ...(a.otoceni ? { 'data-otoceni': a.otoceni } : {}), ...(a.zamceno ? { 'data-zamceno': '1' } : {}) });
 const zDomPolohy = (d) => ({ otoceni: +d.dataset.otoceni || 0, zamceno: d.dataset.zamceno === '1' });
 
+// Obsah volného akordu (editor i čtečka): výplň pozadí a akord uprostřed. Akord je
+// stejný <span class="akord"> jako u akordu v textu, takže ho kreslí stejné CSS a PDF.
+export function obsahVolnehoAkordu(dom) {
+  const pozadi = document.createElement('div');
+  pozadi.className = 'ps-akord-pozadi';
+  const akord = document.createElement('span');
+  akord.className = 'akord';
+  dom.append(pozadi, akord);
+  return { pozadi, akord };
+}
+
+export function nastavVolnyAkord(dom, casti, a) {
+  dom.dataset.barva = a.barva;
+  dom.classList.toggle('s-pozadim', !!a.pozadi);
+  casti.pozadi.style.background = a.pozadi ? a.barva : '';
+  casti.akord.dataset.n = a.n || '\u00a0';
+  dom.classList.toggle('prazdny', !a.n);
+  if (a.vel) casti.akord.style.setProperty('--vel', a.vel / 100);
+  else casti.akord.style.removeProperty('--vel');
+}
+
 export const schema = new Schema({
   nodes: {
     // Strana může být i prázdná nebo jen s obrázky a náplastmi - text se přidá rámečkem.
@@ -191,6 +212,31 @@ export const schema = new Schema({
         tag: 'div.ps-tvar',
         getAttrs: (d) => ({ x: +d.dataset.x || 20, y: +d.dataset.y || 20, w: +d.dataset.w || 30, h: +d.dataset.h || 10,
           barva: d.dataset.barva || '#ffffff', body: d.dataset.body || null, z: +d.dataset.z || 0, ...zDomPolohy(d) }),
+      }],
+    },
+
+    // Volný akord: akord bez vazby na text, kdekoli na straně (třeba přes akord na skenu).
+    // x, y, w, h je obdélník v mm, akord leží uprostřed. pozadi: obdélník vyplněný barvou
+    // `barva` (zakryje původní akord); bez pozadí obdélník jen obepíná akord. n a vel
+    // jako u akordu v textu - vzhled (písmo, barva) a transpozice platí stejně.
+    volnyAkord: {
+      group: 'prvek', atom: true, selectable: true, draggable: false,
+      attrs: {
+        x: { default: 20 }, y: { default: 20 }, w: { default: 8 }, h: { default: 5 },
+        n: { default: '' }, vel: { default: null }, pozadi: { default: false }, barva: { default: '#ffffff' },
+        z: { default: 0 }, ...attrsPolohy,
+      },
+      toDOM: (n) => ['div', {
+        class: 'ps-volny-akord', 'data-x': n.attrs.x, 'data-y': n.attrs.y, 'data-w': n.attrs.w, 'data-h': n.attrs.h,
+        'data-n': n.attrs.n, 'data-vel': n.attrs.vel ?? '', 'data-barva': n.attrs.barva,
+        ...(n.attrs.pozadi ? { 'data-pozadi': '1' } : {}), 'data-z': n.attrs.z,
+        ...domPolohy(n.attrs), style: stylPrvku(n.attrs) + otoceniCss(n.attrs),
+      }],
+      parseDOM: [{
+        tag: 'div.ps-volny-akord',
+        getAttrs: (d) => ({ x: +d.dataset.x || 0, y: +d.dataset.y || 0, w: +d.dataset.w || 8, h: +d.dataset.h || 5,
+          n: d.dataset.n || '', vel: d.dataset.vel ? Number(d.dataset.vel) : null, pozadi: d.dataset.pozadi === '1',
+          barva: d.dataset.barva || '#ffffff', z: +d.dataset.z || 0, ...zDomPolohy(d) }),
       }],
     },
 
