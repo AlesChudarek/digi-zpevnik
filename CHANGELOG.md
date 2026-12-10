@@ -12,6 +12,12 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.10.0 · 10. 12. 2026
+
+- Správce si může Náš zpěvník zkopírovat mezi Moje zpěvníky (ve správě Našich
+  zpěvníků: ▾ → Kopie do Mých zpěvníků). Veřejný zpěvník se nezmění.
+- Obsah ve čtečce: nad nadpisem Obsah už při posouvání neprosvítají řádky.
+
 ## 3.9.0 · 9. 12. 2026
 
 - Vlastnictví společného zpěvníku jde předat jinému členovi (Sdílet → Předat

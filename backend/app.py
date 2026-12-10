@@ -3806,9 +3806,11 @@ def kopiruj_zpevnik(sb, vlastnik_id, nazev=None):
 @app.route('/api/zpevnik/<songbook_id>/kopie', methods=['POST'])
 @login_required
 def vytvor_kopii(songbook_id):
-    """„Duplikovat“ u vlastního nebo společného zpěvníku - třeba pro jinou verzi."""
+    """„Duplikovat“ u vlastního nebo společného zpěvníku - třeba pro jinou verzi.
+    Admin si tak může vzít i kopii veřejného zpěvníku mezi své (soukromá kopie)."""
     sb = db.session.get(Songbook, songbook_id)
-    if sb is None or not can_edit_songbook(current_user, sb) or sb.is_public:
+    if (sb is None or not can_edit_songbook(current_user, sb)
+            or (sb.is_public and not is_admin(current_user))):
         return jsonify({'ok': False, 'error': 'Zpěvník nenalezen.'}), 404
     if is_guest(current_user) or not smi_tvorit(current_user):
         return jsonify({'ok': False, 'error': 'Duplikovat může jen ověřený účet.'}), 403

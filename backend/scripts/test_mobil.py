@@ -465,6 +465,13 @@ def main():
               return {dole: Math.round(c.bottom), okno: innerHeight, krizek: Math.round(x.width)}; }""")
             zkontroluj(o["dole"] <= o["okno"] and o["krizek"] >= 40,
                        "obsah se na 320 × 640 vejde celý (dřív 12 px pod okraj) a křížek je na prst", str(o))
+            # Po odjetí seznamu nesmí nad lepícím nadpisem prosvítat řádky (dřív v odsazení okna).
+            n = page.evaluate("""() => { const c = document.querySelector('#toc-modal .content');
+              c.scrollTop = 200;
+              const h = document.querySelector('.toc-head').getBoundingClientRect(), r = c.getBoundingClientRect();
+              return {posun: c.scrollTop, mezera: Math.round(h.top - r.top)}; }""")
+            zkontroluj(n["posun"] > 0 and n["mezera"] <= 0,
+                       "nadpis obsahu kryje okno až k hornímu okraji", str(n))
             ctx.close()
 
             print("\n── tablet: dotyk na širší obrazovce ──")

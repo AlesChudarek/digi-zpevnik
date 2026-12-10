@@ -472,14 +472,15 @@
             {% endif %}
             {% if zamek is none %}
             {% if not manage_public %}
-              {# Veřejný zpěvník vidí všichni, sdílení ani kopie u něj nemají smysl. #}
+              {# Veřejný zpěvník vidí všichni, sdílení u něj nemá smysl. #}
               <button type="button" role="menuitem" class="akce-polozka btn-share" data-book-id="{{ book.id }}" data-book-title="{{ book.title|e }}" data-vlastnik="{{ '1' if book.owner_id == current_user.id else '0' }}" data-vlastnik-email="{{ (share_users|selectattr('is_owner')|map(attribute='jmeno')|first) or '' }}">
                 <img src="{{ static_bust('img/icons/share.svg') }}" alt=""><span>Sdílet</span>
               </button>
-              <button type="button" role="menuitem" class="akce-polozka btn-kopie" data-book-id="{{ book.id }}" data-book-title="{{ book.title|e }}">
-                <img src="{{ static_bust('img/icons/clone.svg') }}" alt=""><span>Duplikovat</span>
-              </button>
             {% endif %}
+            {# U Našich zpěvníků vznikne soukromá kopie mezi Mými zpěvníky adminu. #}
+              <button type="button" role="menuitem" class="akce-polozka btn-kopie" data-book-id="{{ book.id }}" data-book-title="{{ book.title|e }}">
+                <img src="{{ static_bust('img/icons/clone.svg') }}" alt=""><span>{{ 'Kopie do Mých zpěvníků' if manage_public else 'Duplikovat' }}</span>
+              </button>
             <button type="button" role="menuitem" class="akce-polozka btn-download" data-book-id="{{ book.id }}" data-book-title="{{ book.title|e }}">
               <img src="{{ static_bust('img/icons/download.svg') }}" alt=""><span>Stáhnout</span>
             </button>
@@ -1854,8 +1855,20 @@ function openCreateModal() {
       }
     });
     async function duplikuj(data) {
+      {% if manage_public %}
+      // Kopie Našeho zpěvníku je soukromá - tady by ji nebylo vidět, proto rovnou do Mých zpěvníků.
+      if (!(await window.showConfirm(`Zkopírovat zpěvník „${data.title}“ mezi Moje zpěvníky? Vznikne samostatná soukromá kopie, veřejný zpěvník se nezmění.`, 'Zkopírovat'))) return;
+      try {
+        const res = await fetch(`/api/zpevnik/${encodeURIComponent(data.id)}/kopie`, { method: 'POST' });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.ok) { oznam(d.error || `Chyba serveru ${res.status}.`); return; }
+        window.potvrzeni(`Kopie zpěvníku „${data.title}“ je mezi Mými zpěvníky.`, { poNacteni: true });
+        window.location.href = {{ url_for('my_songbooks')|tojson }};
+      } catch (_) { oznam('Server neodpověděl. Příčinou bývá výpadek připojení.', { nadpis: 'Spojení se serverem selhalo' }); }
+      {% else %}
       if (!(await window.showConfirm(`Duplikovat zpěvník „${data.title}“? Vznikne samostatná kopie, která se započítá do limitu místa.`, 'Duplikovat'))) return;
       odpovezNaPozvanku(`/api/zpevnik/${encodeURIComponent(data.id)}/kopie`);
+      {% endif %}
     }
 
     document.querySelectorAll('.btn-kopie').forEach(btn => {

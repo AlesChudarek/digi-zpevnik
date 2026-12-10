@@ -246,6 +246,23 @@ def akce_se_zpevniky():
                    and kopie.title.endswith("(kopie)"), "kopie patří adminovi", (kod, telo))
         zkontroluj(len(kopie.strany) == len(A.db.session.get(A.Songbook, kniha).strany),
                    "se všemi stranami")
+    # Náš (veřejný) zpěvník: admin si vezme soukromou kopii, běžný účet ne.
+    with A.app.app_context():
+        verejny = A.Songbook.query.filter_by(is_public=1).first().id
+    html = admin.get("/public-songbooks/manage").get_data(as_text=True)
+    zkontroluj("Kopie do Mých zpěvníků" in html, "ve správě Našich zpěvníků je Kopie do Mých zpěvníků")
+    kod, telo = post(admin, f"/api/zpevnik/{verejny}/kopie")
+    with A.app.app_context():
+        kv = A.db.session.get(A.Songbook, telo.get("id"))
+        zkontroluj(kod == 200 and kv is not None and kv.owner_id == aid and not kv.is_public
+                   and len(kv.strany) == len(A.db.session.get(A.Songbook, verejny).strany),
+                   "admin si zkopíruje Náš zpěvník jako soukromý", (kod, telo))
+        # Pryč s ní - další testy berou „první cizí soukromý zpěvník“ a malá kopie by je zmátla.
+        if kv is not None:
+            A.smaz_zpevnik(kv, "")
+            A.db.session.commit()
+    kod, _ = post(klient(dalsi[0]), f"/api/zpevnik/{verejny}/kopie")
+    zkontroluj(kod == 404, "běžný účet Náš zpěvník neduplikuje", kod)
 
     print("\n── smazání ──")
     kod, _ = post(admin, f"/api/sprava/zpevnik/{kniha}/smazat")
@@ -323,7 +340,11 @@ def uzivatele():
     with A.app.app_context():
         zkontroluj(A.limit_uzivatele(uid) == mensi * 1024 * 1024, "limit_uzivatele ho vrací")
     with A.app.app_context():
-        cizi = A.Songbook.query.filter(A.Songbook.is_public == 0, A.Songbook.owner_id != uid).first().id
+        # Takový, ke kterému nemá přístup - jinak se mu převodem místo nezvětší (lokální
+        # data se mění, user@test.com bývá členem cizích zpěvníků).
+        moje = [r.songbook_id for r in A.UserSongbookAccess.query.filter_by(user_id=uid)]
+        cizi = A.Songbook.query.filter(A.Songbook.is_public == 0, A.Songbook.owner_id != uid,
+                                       A.Songbook.id.notin_(moje)).first().id
     kod, telo = post(admin, f"/api/sprava/zpevnik/{cizi}/prevest", {"komu": uid})
     with A.app.app_context():
         zkontroluj(kod == 413 and A.db.session.get(A.Songbook, cizi).owner_id != uid,

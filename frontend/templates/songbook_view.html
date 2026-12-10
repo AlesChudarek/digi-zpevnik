@@ -327,6 +327,9 @@
       background: white;
       color: black;
       padding: 30px;
+      /* Horní odsazení nese nadpis (.toc-head) - jinak nad lepícím nadpisem prosvítaly
+         odjeté řádky obsahu. */
+      padding-top: 0;
       border-radius: 10px;
       max-height: 80vh;
       overflow-y: auto;
@@ -350,6 +353,7 @@
       justify-content: space-between;
       gap: 10px;
       background: white;
+      padding-top: 30px;
       padding-bottom: 6px;
       z-index: 2;
     }
@@ -620,6 +624,8 @@
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
       }
+      #toc-modal .content { padding-top: 0; }
+      #toc-modal .toc-head { padding-top: 14px; }
       #toc-modal .content h3 { font-size: 1.05em; }
       #toc-modal td { padding: 6px 8px; font-size: 0.9em; }
     }
