@@ -29,6 +29,7 @@ with sqlite3.connect(str(PROJECT_ROOT / "backend" / "instance" / "zpevnik.db")) 
         sqlite3.connect(str(DB)) as cil:
     zdroj.backup(cil)
 os.environ["DATABASE_URL"] = f"sqlite:///{DB}"
+os.environ["ZPETNA_VAZBA_ZA_HODINU"] = "30"   # brzda se testuje s výchozí hodnotou (lokální .env ji zvedá)
 os.environ.setdefault("FLASK_SECRET_KEY", "zpetna-vazba")
 os.environ.pop("ZPETNA_VAZBA", None)
 

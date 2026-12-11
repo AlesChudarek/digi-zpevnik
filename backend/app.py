@@ -3479,7 +3479,16 @@ STAVY_ZPETNE_VAZBY = {'nova': 'Nová', 'vyresena': 'Vyřešená'}
 ZV_MAX_ZPRAVA = 5000
 ZV_MAX_KONTEXT = 200_000        # JSON kontextu v znacích
 ZV_MAX_SNIMEK = 3_000_000       # data URL; klient posílá JPEG zmenšený na ≤ 1600 px
-ZV_ZA_HODINU = 30               # zpráv z jednoho účtu za hodinu
+ZV_ZA_HODINU = 30               # zpráv z jednoho účtu za hodinu (výchozí)
+
+
+def zv_za_hodinu() -> int:
+    """Brzda zpětné vazby. Proměnná ZPETNA_VAZBA_ZA_HODINU ji zvedne - lokálně pro
+    dlouhé testování Claudem v prohlížeči, který píše desítky zpráv za hodinu."""
+    try:
+        return max(1, int(os.environ.get('ZPETNA_VAZBA_ZA_HODINU', ZV_ZA_HODINU)))
+    except ValueError:
+        return ZV_ZA_HODINU
 _ZV_SNIMEK_RE = re.compile(r'^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$')
 
 
@@ -3561,7 +3570,7 @@ def odeslat_zpetnou_vazbu():
         return jsonify({'ok': False, 'error': str(chyba)}), 400
 
     pred_hodinou = datetime.now() - timedelta(hours=1)
-    if ZpetnaVazba.query.filter(ZpetnaVazba.user_id == current_user.id, ZpetnaVazba.cas >= pred_hodinou).count() >= ZV_ZA_HODINU:
+    if ZpetnaVazba.query.filter(ZpetnaVazba.user_id == current_user.id, ZpetnaVazba.cas >= pred_hodinou).count() >= zv_za_hodinu():
         return jsonify({'ok': False, 'error': 'Za poslední hodinu odešlo z tohoto účtu příliš mnoho zpráv. '
                                               'Další půjde odeslat později.'}), 429
 
