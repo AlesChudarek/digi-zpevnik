@@ -474,6 +474,40 @@ def main():
                        "nadpis obsahu kryje okno až k hornímu okraji", str(n))
             ctx.close()
 
+            print("\n── čtečka si pamatuje stranu ──")
+            ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            page = ctx.new_page()
+            page.on("pageerror", lambda e: chyby.append(str(e)))
+            prihlas(page, base)
+            page.goto(base + "/songbook/00006")
+            page.wait_for_load_state("networkidle")
+            page.evaluate("() => { nextPage(); nextPage(); }")
+            cislo = page.evaluate("() => cisloDvojice(currentPage)")
+            zkontroluj(cislo and f"page={cislo}" in page.url, "listování zapíše stranu do adresy", f"{cislo} {page.url}")
+            pozice = page.evaluate("() => currentPage")
+            page.reload()
+            page.wait_for_load_state("networkidle")
+            zkontroluj(page.evaluate("() => currentPage") == pozice, "obnovení stránky zůstane na straně",
+                       str(page.evaluate("() => currentPage")))
+            page.goto(base + "/songbook/00006")
+            page.wait_for_load_state("networkidle")
+            zkontroluj(page.evaluate("() => currentPage") == pozice, "zpěvník otevřený znovu (bez ?page) začne na poslední straně",
+                       str(page.evaluate("() => currentPage")))
+            ctx.close()
+            ctx = browser.new_context(viewport={"width": 390, "height": 800}, has_touch=True)
+            page = ctx.new_page()
+            page.on("pageerror", lambda e: chyby.append(str(e)))
+            prihlas(page, base)
+            page.goto(base + f"/songbook/00006?page={cislo}")
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(500)
+            s = page.evaluate(f"""() => {{ const w = document.querySelector('.zoom-scroll-wrapper'),
+              c = document.querySelector('#scroll-mode .strana-svitku[data-page-number="{cislo}"]');
+              return {{rezim: currentMode, odstup: c ? Math.round(c.getBoundingClientRect().top - w.getBoundingClientRect().top) : null}}; }}""")
+            zkontroluj(s["rezim"] == "scroll" and s["odstup"] is not None and -5 <= s["odstup"] <= 60,
+                       "telefon: odkaz ?page otevře svitek na té straně", str(s))
+            ctx.close()
+
             print("\n── tablet: dotyk na širší obrazovce ──")
             # Na tabletu zůstává rozložení pro počítač, ale ovládá se prstem
             for sirka, vyska in ((768, 1024), (1024, 768)):

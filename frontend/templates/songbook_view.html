@@ -912,6 +912,31 @@
     // sessionStorage might be unavailable; ignore and rely on defaults
   }
 
+  /* Zapamatovaná strana (#55): číslo strany je v adrese (?page=N - odkaz na píseň jde
+     poslat dál) a zpěvník si poslední stranu pamatuje v prohlížeči, takže obnovení,
+     uspaný telefon nebo Zpět nevrátí čtenáře na obálku. Do obnovení po otevření se nic
+     nezapisuje - jinak by první vykreslení obálky zapamatovanou stranu přepsalo. */
+  const KLIC_STRANY = `ctecka-strana:${BOOK_ID}`;
+  let stranaObnovena = false;
+  let zapamatovana;
+  function zapamatujStranu(cislo) {
+    if (!stranaObnovena || cislo === zapamatovana) return;
+    zapamatovana = cislo;
+    try {
+      const adresa = new URL(location.href);
+      if (cislo) adresa.searchParams.set('page', cislo); else adresa.searchParams.delete('page');
+      history.replaceState(history.state, '', adresa);
+    } catch (e) { /* jen pohodlí */ }
+    try {
+      if (cislo) localStorage.setItem(KLIC_STRANY, String(cislo)); else localStorage.removeItem(KLIC_STRANY);
+    } catch (e) { /* soukromé okno */ }
+  }
+  function cisloDvojice(index) {
+    const pair = pageFiles[index - 1] || [];
+    const s = pair.find(p => p && p.page_number);
+    return s ? Number(s.page_number) : null;
+  }
+
 
   /* Nová adresa do rámečku strany. Prohlížeč jinak ukazuje starý obrázek, dokud se
      nový nenačte - u pomalu se načítající obálky tak v jejím rámečku visela strana,
@@ -929,6 +954,7 @@
   function updatePages() {
     // Save lastDoublePage for memory
     lastDoublePage = currentPage;
+    zapamatujStranu(cisloDvojice(currentPage));
     const pair = pageFiles[currentPage - 1];
     const leftPageFile = pair?.[0] || { file: '', page_number: null };
     const rightPageFile = pair?.[1] || { file: '', page_number: null };
@@ -1195,7 +1221,6 @@
     if (visibleImage) {
       file = visibleImage.getAttribute('data-file');
     }
-    console.log(visibleImage, file, lastScrollPage);
 
     if (!file && lastScrollPage) {
       file = lastScrollPage;
@@ -2154,9 +2179,19 @@ function scrollToTop() {
     requestAnimationFrame(() => requestAnimationFrame(() =>
       document.querySelector('.rezimy')?.classList.add('pripraveno')));
     trackScrollPage();
+    // Strana z adresy (?page=N), jinak poslední čtená v tomto prohlížeči.
+    let cilovaStrana = parseInt(new URLSearchParams(location.search).get('page'));
+    if (isNaN(cilovaStrana)) {
+      try { cilovaStrana = parseInt(localStorage.getItem(KLIC_STRANY)); } catch (e) { /* soukromé okno */ }
+    }
+    if (!isNaN(cilovaStrana)) {
+      const idx = pageFiles.findIndex(pair => pair && pair.some(p => p && Number(p.page_number) === cilovaStrana));
+      if (idx !== -1) { currentPage = idx + 1; lastDoublePage = currentPage; }
+    }
     // Start in scroll mode on narrow screens; the book layout stays one tap away
     if (prefersScrollByDefault() && currentMode === 'double') {
       enableScrollMode();
+      if (currentPage > 1) dorovnejSvitek(cilovaStrana);
     }
     // Re-fit when the window changes size or the phone is rotated. The mode is not
     // touched here, so a chosen layout survives rotation.
@@ -2192,17 +2227,7 @@ function scrollToTop() {
         document.body.style.overflow = '';
       }
     });
-  // Support deep-linking to specific page via ?page=NN
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const target = parseInt(params.get('page'));
-    if (!isNaN(target)) {
-      const idx = pageFiles.findIndex(pair => pair && pair.some(p => p && p.page_number === target));
-      if (idx !== -1) {
-        currentPage = idx + 1;
-      }
-    }
-  } catch (e) { /* ignore */ }
+  stranaObnovena = true;
   updatePages();
   // Rely on updatePages() to schedule a single robust initial fit; avoid duplicate fits here
   applyZoom();
@@ -2333,6 +2358,26 @@ function scrollToTop() {
   }, { passive: true });
 });
 
+/* Svitek po otevření na zapamatované straně: strany nad ní ještě nemají výšku (obrázky
+   se načítají, návrhy kreslí ctecka.js), takže první skok skončí jinde. Dokud čtenář
+   sám nescrolluje (kolečko, dotyk, klávesa), strana se při každé změně výšky svitku
+   dorovná - nejdéle 8 s. */
+function dorovnejSvitek(cislo) {
+  const wrapper = document.querySelector('.zoom-scroll-wrapper');
+  const obsah = document.getElementById('scroll-mode');
+  const cil = obsah?.querySelector(`.strana-svitku[data-page-number="${cislo}"]`);
+  if (!wrapper || !cil || typeof ResizeObserver === 'undefined') return;
+  const dorovnej = () => wrapper.scrollTo({ top: Math.max(0, cil.offsetTop - SCROLL_CUSHION_PX), behavior: 'instant' });
+  const sledovani = new ResizeObserver(dorovnej);
+  sledovani.observe(obsah);
+  const konec = () => {
+    sledovani.disconnect();
+    ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(u => window.removeEventListener(u, konec, true));
+  };
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(u => window.addEventListener(u, konec, true));
+  setTimeout(konec, 8000);
+}
+
 function trackScrollPage() {
   const wrapper = document.querySelector('.zoom-scroll-wrapper');
   const scrollImages = Array.from(document.querySelectorAll('#scroll-mode .strana-svitku'));
@@ -2346,7 +2391,11 @@ function trackScrollPage() {
 
       if (top <= wrapperMiddle && bottom >= wrapperMiddle) {
         const file = img.getAttribute('data-file');
-        if (file) { lastScrollPage = file; return; }
+        if (file) {
+          lastScrollPage = file;
+          if (currentMode === 'scroll') zapamatujStranu(Number(img.dataset.pageNumber) || null);
+          return;
+        }
         break;
       }
     }

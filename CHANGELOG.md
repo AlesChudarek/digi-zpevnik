@@ -12,6 +12,18 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.12.0 · 14. 12. 2026
+
+- Čtečka si pamatuje stranu: obnovení stránky ani návrat do zpěvníku už nezačnou
+  na obálce a adresa s číslem strany jde poslat dál jako odkaz na píseň.
+- Editor stran:
+  - Klik na prázdné místo textového rámečku vybere obrázek nebo náplast pod ním,
+    stejně jako v prezentačních programech. Kurzor myši to ukáže předem.
+  - Strana s nadpisem bez písně při uložení nabídne píseň z nadpisu a autora
+    a jedním klikem ji přidá do obsahu.
+- Upozornění v Mých zpěvnících, když na účet přejde vlastnictví společného zpěvníku
+  a když ze společného zpěvníku odejde člen.
+
 ## 3.11.1 · 14. 12. 2026
 
 Opravy podle podrobného proklikání webu.

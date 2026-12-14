@@ -725,21 +725,16 @@ def main():
             page.evaluate("navrhStrany.nahradTextem('Hlídač', 'Lidová', 'Ráno přijde\\nhej hop')")
             page.click('[data-prikaz="ulozit"]')
             page.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]')
-            ok("Uložit strany bez písně se zeptá, jestli ji nepřidat",
-               "není píseň" in page.inner_text("#app-confirm-message") and page.inner_text("#app-confirm-save") == "Přidat píseň",
-               page.inner_text("#app-confirm-message"))
+            ok("Uložit strany bez písně nabídne píseň z nadpisu a autora",
+               "není píseň" in page.inner_text("#app-confirm-message") and "„Hlídač“ (Lidová)" in page.inner_text("#app-confirm-message")
+               and page.inner_text("#app-confirm-save") == "Přidat píseň a uložit",
+               (page.inner_text("#app-confirm-message"), page.inner_text("#app-confirm-save")))
             page.click("#app-confirm-save")
-            page.wait_for_timeout(200)
-            ok("Přidat píseň otevře panel Píseň s názvem a autorem z textu strany",
-               page.is_visible('[data-panel="pisen"]') and page.input_value('#pisne-strany input[data-pisen="nazev"]') == "Hlídač"
-               and page.input_value('#pisne-strany input[data-pisen="autor"]') == "Lidová",
-               (page.is_visible('[data-panel="pisen"]'), page.input_value('#pisne-strany input[data-pisen="nazev"]')))
-            ok("a stav ukazuje neuložené změny", page.inner_text("#stav-ulozeni") == "Neuložené změny")
-            page.click('[data-prikaz="ulozit"]')
-            page.wait_for_function("document.getElementById('stav-ulozeni').textContent === 'Uloženo'", timeout=20000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=20000)
             with A.app.app_context():
+                A.db.session.expire_all()
                 pisne = [(v.song.title, v.song.author.name) for v in A.db.session.get(A.Strana, nova_id).pisne]
-            ok("Uložit zapíše píseň ke straně (obsah, hledání)", pisne == [("Hlídač", "Lidová")], pisne)
+            ok("jedním klikem se píseň přidá a strana uloží (obsah, hledání)", pisne == [("Hlídač", "Lidová")], pisne)
             # Druhá strana: Uložit bez písně - podruhé už se neptá.
             page.goto(base + f"/editor-strany/nova?zpevnik={ZPEVNIK}&za={nova_id}")
             editor_stran(page)

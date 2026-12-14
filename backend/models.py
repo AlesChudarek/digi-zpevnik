@@ -385,6 +385,9 @@ class Oznameni(db.Model):
     songbook_id = db.Column(db.String, db.ForeignKey("songbooks.id"), nullable=False)
     text = db.Column(db.String, nullable=False)
     vytvoreno = db.Column(db.DateTime, nullable=False)
+    # False: jen na vědomí (předané vlastnictví, odchod člena) - tlačítko Rozumím,
+    # žádná kopie k ponechání ani zahození.
+    kopie = db.Column(db.Boolean, nullable=False, default=True, server_default="1")
 
     songbook = db.relationship("Songbook")
 

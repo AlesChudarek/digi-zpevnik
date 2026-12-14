@@ -563,6 +563,8 @@ html.theme-dark .panel-zalozky button.aktivni, html.theme-dark .navrh-hlava butt
 .ps-ramecek.ve-vyberu, .ps-obrazek.ve-vyberu { outline: calc(1.5px / var(--meritko)) solid #1a73e8; cursor: move; }
 .ps-tvar.ve-vyberu polygon { stroke: #1a73e8; stroke-width: 1.5px; stroke-dasharray: none; vector-effect: non-scaling-stroke; }
 .ps-ramecek.ve-vyberu .ps-ramecek-obsah { cursor: move; }
+/* Prázdná plocha rámečku nad obrázkem nebo náplastí: klik projde na ně (navrh.js). */
+.klik-pod-ramecek .ps-ramecek, .klik-pod-ramecek .ps-ramecek-obsah { cursor: move; }
 .vyber-obdelnik { position: fixed; z-index: 50; pointer-events: none; border: 1px solid #1a73e8; background: rgba(26, 115, 232, 0.08); }
 
 /* Nástroj Náplast kreslí i přes text a obrázky - ty na myš nereagují (žádný obrys ani

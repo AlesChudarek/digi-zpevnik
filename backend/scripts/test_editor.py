@@ -587,6 +587,15 @@ def main():
                (r.status_code, misto_pred, misto_po))
     r = u3.get(f"/api/zpevnik/{spolecny}/clenove").get_json()
     zkontroluj(not r["jsem_vlastnik"] and r["vlastnik"]["id"] == 4, "okno sdílení ukáže nového vlastníka", r)
+    oz = oznameni(4)
+    zkontroluj(len(oz) == 1 and "ve vlastnictví tohoto účtu" in oz[0][2] and "Společný" in oz[0][2],
+               "nový vlastník dostane upozornění", oz)
+    with A.app.app_context():
+        zkontroluj(A.db.session.get(A.Oznameni, oz[0][0]).kopie is False, "jen na vědomí (bez kopie)")
+    html = u4.get("/my-songbooks").get_data(as_text=True)
+    zkontroluj("Rozumím" in html and "class=\"btn oznameni-zahodit\"" not in html, "v Mých zpěvnících s tlačítkem Rozumím, bez Zahodit")
+    u4.post(f"/api/oznameni/{oz[0][0]}/ponechat")
+    zkontroluj(not oznameni(4) and vlastnik_knihy(spolecny) == 4, "Rozumím upozornění smaže, zpěvník zůstane")
     r = u4.post(f"/api/zpevnik/{spolecny}/clenove/3/predat")
     zkontroluj(r.status_code == 200 and vlastnik_knihy(spolecny) == 3 and clen(4, spolecny),
                "a zase zpátky")
@@ -595,6 +604,11 @@ def main():
     zkontroluj(r.status_code == 200 and not clen(4, spolecny) and knihy(4) == pred_knihy
                and stav_knihy(spolecny) is not None,
                "člen odejde bez kopie; zpěvník vlastníkovi zůstane")
+    oz = oznameni(3)
+    zkontroluj(any("už společný zpěvník „Společný“ neupravuje" in t for _, _, t in oz),
+               "vlastník dostane upozornění, že člen odešel", oz)
+    for oid, _, _ in oz:
+        u3.post(f"/api/oznameni/{oid}/ponechat")
     pozvi_a_prijmi(u3, spolecny, 4, EMAIL4)
     r = u4.delete(f"/api/my-songbooks/{spolecny}?kopie=1")
     zkontroluj(r.status_code == 200 and not clen(4, spolecny) and len(knihy(4)) == len(pred_knihy) + 1,

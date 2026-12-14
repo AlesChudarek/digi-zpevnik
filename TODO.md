@@ -745,6 +745,12 @@ kdo maže.
       Rose/Pink podobně, Amber 3,30. Norma je 4,5 : 1. Spraví se to ztmavením
       `--brand` v každém motivu, ale je to zásah do vzhledu — a u Blue je `#00B0D5`
       značková barva Handicapu. Zatím vedené jako známá výjimka v `test_kontrast.py`.
+- [ ] **bílé nadpisy a ☰ na světlém pozadí stránky** (zpětná vazba #66, #152, #153,
+      14. 12.). V motivech Jantar, Mentol, Azur, Laguna a Void mají bílé nadpisy na
+      pozadí stránky kontrast pod 3 : 1, ikona ☰ a záložka Zpětná vazba podobně.
+      Aleš 14. 12.: teď neřešit, nejspíš to vyřeší redesign (Velké projekty na později).
+      Možnosti, až na to dojde: jemný stín pod bílý text (vzhled zůstane), nebo tmavý
+      text ve světlých motivech.
 
 ## Mrtvý kód
 

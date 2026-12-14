@@ -254,6 +254,31 @@ def test_rozlozeni(page):
        J("document.getElementById('navrh-popis').textContent").startswith('Připravuje se') and not J("!!document.querySelector('.oznameni-zaclona')"))
     J("navrhStrany.view.focus()")
 
+    # Prázdná plocha rámečku propouští klik na prvek pod ní (jako PowerPoint).
+    # Náplast pod celostránkovým rámečkem, mimo jeho text.
+    r = J("document.querySelector('.ps-ramecek').getBoundingClientRect().toJSON()")
+    nx, ny = r['x'] + r['width'] * 0.5, r['y'] + r['height'] * 0.9
+    page.click('[data-prikaz="naplast"]')
+    page.mouse.move(nx - 30, ny - 15); page.mouse.down(); page.mouse.move(nx + 30, ny + 15, steps=5); page.mouse.up()
+    page.click('#navrh-rezim .rezim-konec')
+    J("navrhStrany.view.focus()")
+    page.keyboard.press('Escape')
+    ok('nová náplast leží pod rámečkem a bod je mimo text', J(f"document.elementFromPoint({nx}, {ny}).closest('.ps-ramecek') !== null"))
+    page.mouse.move(nx, ny); page.wait_for_timeout(100)
+    ok('myš nad prázdnou plochou rámečku s náplastí pod ní ukáže přesun',
+       J(f"getComputedStyle(document.elementFromPoint({nx}, {ny})).cursor") == 'move', J(f"getComputedStyle(document.elementFromPoint({nx}, {ny})).cursor"))
+    page.mouse.click(nx, ny)
+    ok('klik na prázdnou plochu rámečku vybere náplast pod ní', J(STAV)['vyber'] == 'naplast', J(STAV))
+    page.mouse.click(nx + 80, ny)
+    ok('klik na prázdnou plochu, pod kterou nic není, dá kurzor do rámečku', J(STAV)['vyber'] == 'text', J(STAV))
+    page.mouse.click(nx, ny)
+    ok('když se v rámečku píše, jeho prázdná plocha klik nepropustí (kurzor zůstane v textu)', J(STAV)['vyber'] == 'text', J(STAV))
+    page.keyboard.press('Escape')
+    page.mouse.click(nx, ny)
+    page.keyboard.press('Delete')
+    ok('a náplast jde smazat', J(pocet) == pred, J(pocet))
+    J("navrhStrany.view.focus()")
+
 
 
 def test_prohlizece(p, base, jmeno):
@@ -1053,9 +1078,16 @@ def test_vrstvy_ukazky(page):
     vyber = lambda: J("(() => { const s = navrhStrany.view.state.selection; return s.node ? s.node.type.name + ':' + s.from : 'text'; })()")
     pozice_srdce = J("(() => { let p = []; navrhStrany.view.state.doc.forEach((n, o) => { if (n.type.name === 'tvar') p.push(o); }); return p[2]; })()")
     ok('náplast posunutá pod text: nahoře je rámeček', nahore() == 'ramecek', nahore())
+    na_textu = J("([x, y]) => { const r = document.createRange(), w = document.createTreeWalker(document.querySelector('.ps-ramecek'), NodeFilter.SHOW_TEXT);"
+                 " for (let t = w.nextNode(); t; t = w.nextNode()) { r.selectNodeContents(t); for (const q of r.getClientRects())"
+                 " if (x >= q.left - 3 && x <= q.right + 3 && y >= q.top - 3 && y <= q.bottom + 3) return true; } return false; }", srdce)
     page.mouse.click(*srdce)
-    page.wait_for_function("navrhStrany.view.state.selection.empty", timeout=3000)
-    ok('klik tam dá kurzor do textu', vyber() == 'text', vyber())
+    if na_textu:
+        page.wait_for_function("navrhStrany.view.state.selection.empty", timeout=3000)
+        ok('klik na text nad náplastí dá kurzor do textu', vyber() == 'text', vyber())
+    else:
+        ok('klik na prázdné místo rámečku nad náplastí ji vybere (jako PowerPoint)', vyber() == f'tvar:{pozice_srdce}', vyber())
+    page.keyboard.press('Escape')
     page.keyboard.down('Alt'); page.mouse.click(*srdce); page.keyboard.up('Alt')
     ok('Alt+klik vybere náplast pod textem', vyber() == f'tvar:{pozice_srdce}', vyber())
     y0 = J(f"navrhStrany.view.state.doc.nodeAt({pozice_srdce}).attrs.y")

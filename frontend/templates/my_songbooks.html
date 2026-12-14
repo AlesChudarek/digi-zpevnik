@@ -367,8 +367,12 @@
         <div class="pozvanka" data-oznameni="{{ o.id }}">
           <span class="pozvanka-text">{{ o.text }}</span>
           <span class="pozvanka-akce">
+            {% if o.kopie %}
             <button type="button" class="btn primary oznameni-ponechat">Ponechat</button>
             <button type="button" class="btn oznameni-zahodit">Zahodit kopii</button>
+            {% else %}
+            <button type="button" class="btn primary oznameni-ponechat">Rozumím</button>
+            {% endif %}
           </span>
         </div>
       {% endfor %}
@@ -1839,7 +1843,7 @@ function openCreateModal() {
     document.querySelectorAll('[data-oznameni]').forEach(el => {
       const id = el.dataset.oznameni;
       el.querySelector('.oznameni-ponechat').addEventListener('click', () => odpovezNaPozvanku(`/api/oznameni/${id}/ponechat`));
-      el.querySelector('.oznameni-zahodit').addEventListener('click', async () => {
+      el.querySelector('.oznameni-zahodit')?.addEventListener('click', async () => {
         if (await window.showConfirm('Zahodit kopii? Zpěvník se smaže a uvolní místo.', 'Zahodit', { nebezpecne: true })) {
           odpovezNaPozvanku(`/api/oznameni/${id}/zahodit`);
         }

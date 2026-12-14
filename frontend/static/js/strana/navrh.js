@@ -673,6 +673,33 @@ function prvkyPodBodem(x, y) {
     });
 }
 
+// Leží bod na textu rámečku? (Řádky textu, ne celá šířka odstavce; lišta rámečku se
+// nepočítá.) Pár px rezervy, ať klik těsně vedle písmene pořád patří textu.
+function textPodBodem(dom, x, y, rezerva = 3) {
+  const chodec = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
+  const rozsah = document.createRange();
+  for (let t = chodec.nextNode(); t; t = chodec.nextNode()) {
+    if (!t.data.trim() || t.parentElement.closest('.ps-prvek-lista')) continue;
+    rozsah.selectNodeContents(t);
+    for (const r of rozsah.getClientRects()) {
+      if (x >= r.left - rezerva && x <= r.right + rezerva && y >= r.top - rezerva && y <= r.bottom + rezerva) return true;
+    }
+  }
+  return false;
+}
+
+// Co klik opravdu zasáhne (jako PowerPoint): textový rámeček bere klik jen svým textem,
+// nebo když se v něm právě píše. Prázdnou plochou klik projde na prvek pod ním; když tam
+// nic není, patří rámečku (kurzor do textu). Zamčený obrázek a náplast klik propouštějí vždy.
+function zasazenyPrvek(pod, x, y) {
+  // Sken strany (podklad) klik z rámečku nedostane nikdy - vybírá se Alt+klikem.
+  const kandidati = pod.filter((h) => !(h.node.attrs.zamceno && h.node.type !== N.ramecek) && !h.node.attrs.podklad);
+  const sel = view.state.selection;
+  const pise = (h) => zvlastniVyber === null && (sel.from > h.pos && sel.to < h.pos + h.node.nodeSize
+    || (sel instanceof NodeSelection && sel.from === h.pos));
+  return kandidati.find((h) => h.node.type !== N.ramecek || pise(h) || textPodBodem(h.dom, x, y)) || kandidati[0] || null;
+}
+
 // Ukázka pro účet bez prémia: strana, která předvede, co editor umí - styly a formátování,
 // víc textových rámečků, obrázek a náplasti (i neobdélníkové a přes sebe).
 function ukazkovyDokument() {
@@ -1616,10 +1643,17 @@ function odsouhlasBezPisne() {
 }
 async function potvrdBezPisne() {
   if (!KONTEXT || UKAZKA || maPisen() || bezPisneOdsouhlaseno() || window.neptatSe.plati(KONTEXT.zpevnik, 'bez-pisne')) return true;
-  const volby = { save: 'Přidat píseň', discard: 'Uložit bez písně', discardStyl: 'neutralni',
-    zapamatovat: 'Pro tento zpěvník se už neptat' };
-  const volba = await window.showUnsavedConfirm('Na straně není píseň – nebude v obsahu zpěvníku ani v hledání.', volby);
+  // S odstavcem ve stylu Název nabídne rovnou píseň z něj (a z Autora) - jedním klikem
+  // ji přidá a stranu uloží. Bez nadpisu otevře záložku Píseň k vyplnění.
+  const nazev = textRole('nadpis');
+  const autor = nazev ? textRole('autor') : '';
+  const volby = { save: nazev ? 'Přidat píseň a uložit' : 'Přidat píseň', discard: 'Uložit bez písně',
+    discardStyl: 'neutralni', zapamatovat: 'Pro tento zpěvník se už neptat' };
+  const zprava = 'Na straně není píseň – nebude v obsahu zpěvníku ani v hledání.'
+    + (nazev ? `\n\nPřidat píseň „${nazev}“${autor ? ` (${autor})` : ''}?` : '');
+  const volba = await window.showUnsavedConfirm(zprava, volby);
   if (volba === 'cancel') return false;
+  if (volba === 'save' && nazev) { pridejPisen(); return true; }
   if (volba === 'save') { prepniPanel(true); prepniZalozku('pisen'); pridejPisen(); return false; }
   odsouhlasBezPisne();
   if (volby.zapamatovano) window.neptatSe.uloz(KONTEXT.zpevnik, 'bez-pisne');
@@ -3468,11 +3502,55 @@ stranka.addEventListener('pointerdown', (e) => {
   } else if (!zvlastniVyber && i > 0 && vybranyAtom(view.state) && vybranoAltem === vybrany.pos) {
     volba = pod[i];
     if (!naplast || !naplast.aktivni) priKliku = () => klikNaPrvek(pod[0], e);
+  } else if (!zapnutyNastroj() && zvlastniVyber !== 'vice' && zvlastniVyber !== 'cislo') {
+    // Prázdná plocha rámečku nad jiným prvkem: klik patří prvku pod ní.
+    const horni = pod.find((h) => !(h.node.attrs.zamceno && h.node.type !== N.ramecek));
+    const zasah = zasazenyPrvek(pod, e.clientX, e.clientY);
+    // Prázdná plocha rámečku, ve kterém se nepíše, a nic pod ní: kurzor do rámečku na
+    // místo kliku (jinak by zůstal vybraný prvek z předchozího kliku).
+    const vRamecku = zasah && zasah.node.type === N.ramecek && !textPodBodem(zasah.dom, e.clientX, e.clientY)
+      && !(vybrany && vybrany.index === zasah.index && zvlastniVyber === null);
+    if (zasah && horni && (zasah !== horni || vRamecku)) {
+      e.stopImmediatePropagation();
+      if (zasah.node.type === N.ramecek) {
+        e.preventDefault();
+        // Běžný výběr i při fokusu už v editoru (událost focus by stav „nic“ nezrušila).
+        zvlastniVyber = null;
+        vybranoAltem = null;
+        klikNaPrvek(zasah, e);
+        view.focus();
+        return;
+      }
+      volba = zasah;
+    }
   }
   if (!volba || !volba.dom.prvekView) return;
   e.stopImmediatePropagation();
   volba.dom.prvekView.zacni(e, 'presun', priKliku);
 }, true);
+
+// Kurzor myši ukáže, kam klik půjde: nad prázdnou plochou rámečku s prvkem pod ní šipka
+// přesunu místo textového kurzoru.
+{
+  let ceka = false, posledni = null;
+  stranka.addEventListener('pointermove', (e) => {
+    posledni = e;
+    if (ceka) return;
+    ceka = true;
+    requestAnimationFrame(() => {
+      ceka = false;
+      const ev = posledni;
+      let pres = false;
+      if (!ev.buttons && !zapnutyNastroj() && ev.target.closest?.('.ps-ramecek')) {
+        const pod = prvkyPodBodem(ev.clientX, ev.clientY);
+        const horni = pod.find((h) => !(h.node.attrs.zamceno && h.node.type !== N.ramecek));
+        const zasah = zasazenyPrvek(pod, ev.clientX, ev.clientY);
+        pres = !!zasah && zasah !== horni && zasah.node.type !== N.ramecek;
+      }
+      stranka.classList.toggle('klik-pod-ramecek', pres);
+    });
+  });
+}
 
 // Klik na prvek bez tahu: obrázek a náplast vybere, do rámečku dá kurzor na místo kliku.
 function klikNaPrvek(h, e) {
@@ -3544,7 +3622,8 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
     if (naplast.body) return;
     const pod = prvkyPodBodem(e.clientX, e.clientY);
     const vybrany = prvekVyberu(view.state);
-    const h = pod.find((x) => vybrany && x.index === vybrany.index && x.node.type !== N.ramecek) || pod[0];
+    const h = pod.find((x) => vybrany && x.index === vybrany.index && x.node.type !== N.ramecek)
+      || [zasazenyPrvek(pod, e.clientX, e.clientY)].find((z) => z && z.node.type !== N.ramecek) || pod[0];
     if (!h || h.node.type === N.ramecek) { zavri(); return; }
     e.preventDefault();
     cil = { pos: h.pos, node: h.node };

@@ -689,6 +689,11 @@ def _dopln_chybejici_sloupce():
                 if uzivatele and sloupec not in uzivatele:
                     db.session.execute(text(f"ALTER TABLE users ADD COLUMN {sloupec} {typ}"))
                     db.session.commit()
+            # Upozornění bez kopie (jen na vědomí: předané vlastnictví, odchod člena).
+            ozn_sl = {r[1] for r in db.session.execute(text("PRAGMA table_info(oznameni)"))}
+            if ozn_sl and 'kopie' not in ozn_sl:
+                db.session.execute(text("ALTER TABLE oznameni ADD COLUMN kopie BOOLEAN NOT NULL DEFAULT 1"))
+                db.session.commit()
             navrhy_sl = {r[1] for r in db.session.execute(text("PRAGMA table_info(navrzene_strany)"))}
             if navrhy_sl and 'nahled_id' not in navrhy_sl:
                 db.session.execute(text(
@@ -2712,6 +2717,10 @@ def api_delete_songbook(songbook_id):
         if request.args.get('kopie') == '1':
             kopiruj_zpevnik(sb, current_user.id)
         db.session.delete(access)
+        if sb.owner_id:
+            db.session.add(Oznameni(
+                user_id=sb.owner_id, songbook_id=sb.id, vytvoreno=datetime.now(), kopie=False,
+                text=f"{jmeno_uzivatele(current_user)} už společný zpěvník „{sb.title}“ neupravuje (odchod ze společných úprav)."))
         db.session.commit()
         return jsonify({"ok": True, "odesel": True})
 
@@ -2848,6 +2857,9 @@ def predej_vlastnictvi(songbook_id, user_id):
     Pozvanka.query.filter_by(songbook_id=sb.id, komu_id=user_id).delete()
     sb.owner_id = user_id
     db.session.add(UserSongbookAccess(user_id=current_user.id, songbook_id=sb.id, permission='edit'))
+    db.session.add(Oznameni(
+        user_id=user_id, songbook_id=sb.id, vytvoreno=datetime.now(), kopie=False,
+        text=f"Zpěvník „{sb.title}“ je nově ve vlastnictví tohoto účtu (předání: {jmeno_uzivatele(current_user)})."))
     db.session.commit()
     return jsonify({'ok': True})
 
@@ -2887,7 +2899,7 @@ def zahod_kopii(oznameni_id):
 def oznameni_pro(user):
     if not getattr(user, 'is_authenticated', False) or is_guest(user):
         return []
-    return [{'id': o.id, 'text': o.text, 'zpevnik': o.songbook_id}
+    return [{'id': o.id, 'text': o.text, 'zpevnik': o.songbook_id, 'kopie': o.kopie is not False}
             for o in Oznameni.query.filter_by(user_id=user.id).order_by(Oznameni.vytvoreno)]
 
 
