@@ -62,14 +62,15 @@
         text = prvek.getAttribute('data-napoveda') || '';
       }
     }
-    if (!text) { skryj(); return; }
+    // Tlačítko s otevřenou nabídkou: nápověda by ležela přes nabídku.
+    if (!text || (prvek.getAttribute('aria-expanded') === 'true' && !prvek.classList.contains('napoveda-znak'))) { skryj(); return; }
     var b = priprav();
     zrusOdklad();
     if (volby.html) b.innerHTML = text; else b.textContent = text;
     b.classList.toggle('seznam', !!volby.seznam);
     b.hidden = false;
     umisti(prvek);
-    if (kotva && kotva !== prvek) kotva.removeAttribute('aria-expanded');
+    if (kotva && kotva !== prvek && kotva.classList.contains('napoveda-znak')) kotva.removeAttribute('aria-expanded');
     if (prvek.classList.contains('napoveda-znak')) {
       prvek.setAttribute('aria-expanded', 'true');
     }
@@ -103,7 +104,8 @@
   function skryj() {
     zrusOdklad();
     if (bublina) bublina.hidden = true;
-    if (kotva) kotva.removeAttribute('aria-expanded');
+    // aria-expanded jen u znaku „i“ - u tlačítka nabídky ho řídí nabídka sama.
+    if (kotva && kotva.classList.contains('napoveda-znak')) kotva.removeAttribute('aria-expanded');
     kotva = null;
   }
 
@@ -170,8 +172,10 @@
       return;
     }
     if (dotyk && k && k.classList.contains('napoveda-duvod')) return;
-    // Klik uvnitř právě otevřené nápovědy si obsloužil ten, kdo ji otevřel.
-    if (kotva && kotva.contains(e.target)) return;
+    // Klik uvnitř právě otevřené HTML nápovědy (kotva s obsahem) si obsloužil ten, kdo
+    // ji otevřel. Klik na tlačítko s nápovědou ji schová (otevírá nabídku, dělá práci).
+    if (kotva && kotva.classList.contains('napoveda-kotva') && kotva.contains(e.target)) return;
+    if (bublina && bublina.contains(e.target)) return;
     skryj();
   });
   // Důvod, proč něco nejde, až na zvednutí prstu: ťuknutí na zakázané tlačítko

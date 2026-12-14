@@ -124,7 +124,11 @@ window.UcetOkna = (function () {
     } else if (t.id === 'profil-ulozit') {
       const j = await posli('/profil/udaje', json({ prezdivka: hodnota('profil-prezdivka') }),
                             'Přezdívku se nepodařilo uložit');
-      if (j && window.potvrzeni) window.potvrzeni('Přezdívka uložená.', { poNacteni: true });
+      // Server mezery ořízne - prázdná přezdívka znamená žádnou, ukazuje se pak e-mail.
+      const odebrana = !(j && j.uzivatel && j.uzivatel.prezdivka);
+      if (j && window.potvrzeni) window.potvrzeni(
+        odebrana ? 'Přezdívka je odebraná – ostatním se ukazuje e-mail.' : 'Přezdívka uložená.',
+        { poNacteni: true });
       if (j) hotovo(j, true);
     // E-mail a heslo
     } else if (t.id === 'ucet-overeni') {

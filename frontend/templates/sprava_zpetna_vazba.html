@@ -9,9 +9,10 @@
 
   <div class="sprava-panel">
     <div class="sprava-filtry" role="radiogroup" aria-label="Stav zpráv">
-      <label><input type="radio" name="zv-stav" value="nova" checked> Nové (<span data-pocet="nova">0</span>)</label>
-      <label><input type="radio" name="zv-stav" value="vyresena"> Vyřešené (<span data-pocet="vyresena">0</span>)</label>
-      <label><input type="radio" name="zv-stav" value="vse"> Vše (<span data-pocet="vse">0</span>)</label>
+      {# Text v jednom <span>: label je inline-flex s gap, jinak by mezera vznikla i uvnitř závorek. #}
+      <label><input type="radio" name="zv-stav" value="nova" checked> <span>Nové (<span data-pocet="nova">0</span>)</span></label>
+      <label><input type="radio" name="zv-stav" value="vyresena"> <span>Vyřešené (<span data-pocet="vyresena">0</span>)</span></label>
+      <label><input type="radio" name="zv-stav" value="vse"> <span>Vše (<span data-pocet="vse">0</span>)</span></label>
       {% if not zapnuta %}<span class="sprava-pocet">Záložka je vypnutá (ZPETNA_VAZBA=0), nové zprávy nepřicházejí.</span>{% endif %}
     </div>
 
@@ -172,7 +173,8 @@
       radek.querySelector('.zv-vyreseno').hidden = data.stav !== 'vyresena';
       prepocitej();
     } else if (tlacitko.dataset.akce === 'smazat') {
-      if (!(await showConfirm('Smazat zprávu i se snímkem obrazovky? Akce je nevratná.', 'Smazat', { nebezpecne: true }))) return;
+      const seSnimkem = !!radek.querySelector('img.zv-snimek');
+      if (!(await showConfirm(seSnimkem ? 'Smazat zprávu i se snímkem obrazovky? Akce je nevratná.' : 'Smazat zprávu? Akce je nevratná.', 'Smazat', { nebezpecne: true }))) return;
       if (!(await posli(`${zakl}/smazat`, null, 'Smazání se nepovedlo'))) return;
       radek.remove();
       radky = radky.filter(r => r !== radek);

@@ -7,7 +7,7 @@
   <meta charset="UTF-8">
   {# Standalone page, so it needs its own viewport; pinch zoom stays enabled #}
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Digitální Zpěvník – Přihlášení / Registrace</title>
+  <title>Přihlášení / Registrace – DigiZpěvník</title>
   <style>
     :root { --bg-grad-start:#4CAF50; --bg-grad-end:#2E7D32; --brand:#38843B; --brand-strong:#2E7D32; --brand-dark:#1b5e20; --brand-contrast:#ffffff; }
     body.theme-blue { --bg-grad-start:#64B5F6; --bg-grad-end:#1976D2; --brand:#1E88E5; --brand-strong:#1565C0; --brand-dark:#0D47A1; --brand-contrast:#ffffff; }
@@ -83,8 +83,10 @@
     .podminky { list-style: none; margin: -4px 0 12px; padding: 0; font-size: 13px; }
     .podminky li {
       display: flex; align-items: center; gap: 7px; padding: 2px 0;
-      color: #b3261e; transition: color .15s;
+      color: #666; transition: color .15s;
     }
+    /* Červeně až po začátku psaní nebo pokusu o odeslání - předem by to vypadalo jako chyba. */
+    .podminky li.nesplneno { color: #b3261e; }
     .podminky li.splneno { color: #1a7f37; }
     .podminky .znak { font-weight: bold; width: 12px; text-align: center; }
     .shoda { font-size: 13px; min-height: 18px; margin: -6px 0 10px; }
@@ -116,14 +118,16 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, message in messages %}
-          <div class="flash {{ category }}">{{ message }}</div>
+          <div class="flash {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
         {% endfor %}
       {% endif %}
     {% endwith %}
 
     <form id="login" class="active" method="POST" action="{{ url_for('login') }}">
-      <input type="email" name="email" placeholder="Email" required>
-      <input type="password" name="password" placeholder="Heslo" required>
+      <input type="email" name="email" placeholder="E-mail" aria-label="E-mail"
+             autocomplete="username" required>
+      <input type="password" name="password" placeholder="Heslo" aria-label="Heslo"
+             autocomplete="current-password" required>
       <button type="submit">Přihlásit se</button>
     </form>
 
@@ -131,16 +135,17 @@
        v okamžiku odeslání. Vlastní kontrola mluví česky a ukazuje se průběžně. #}
     <form id="register" method="POST" action="{{ url_for('register') }}" novalidate
           onsubmit="return odeslatRegistraci(this)">
-      <input type="email" name="email" placeholder="Email" required>
-      <input type="password" name="password" placeholder="Heslo" id="reg-heslo"
-             autocomplete="new-password">
+      <input type="email" name="email" placeholder="E-mail" aria-label="E-mail"
+             autocomplete="username" required>
+      <input type="password" name="password" placeholder="Heslo" aria-label="Heslo"
+             id="reg-heslo" autocomplete="new-password" aria-describedby="podminky">
       <ul class="podminky" id="podminky">
-        <li data-pravidlo="delka"><span class="znak">✕</span> aspoň 8 znaků</li>
-        <li data-pravidlo="velke"><span class="znak">✕</span> velké písmeno (A–Z)</li>
-        <li data-pravidlo="zvlastni"><span class="znak">✕</span> speciální znak (. , ! ? - _ # @)</li>
+        <li data-pravidlo="delka"><span class="znak">•</span> aspoň 8 znaků</li>
+        <li data-pravidlo="velke"><span class="znak">•</span> velké písmeno (A–Z)</li>
+        <li data-pravidlo="zvlastni"><span class="znak">•</span> speciální znak (. , ! ? - _ # @)</li>
       </ul>
-      <input type="password" name="password2" placeholder="Heslo znovu" id="reg-heslo2"
-             autocomplete="new-password">
+      <input type="password" name="password2" placeholder="Heslo znovu" aria-label="Heslo znovu"
+             id="reg-heslo2" autocomplete="new-password">
       <div class="shoda" id="shoda"></div>
       <button type="submit">Registrovat se</button>
     </form>
@@ -167,13 +172,17 @@
       zvlastni: h => /[^A-Za-z0-9ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž]/.test(h),
     };
 
+    // Dokud se nezačalo psát (ani nezkusilo odeslat), jsou nesplněná pravidla neutrální.
+    let hesloZkouseno = false;
+
     function prekresliPodminky() {
       const h = document.getElementById('reg-heslo').value;
       let vseSplneno = true;
       document.querySelectorAll('#podminky li').forEach(li => {
         const ok = PRAVIDLA[li.dataset.pravidlo](h);
         li.classList.toggle('splneno', ok);
-        li.querySelector('.znak').textContent = ok ? '✓' : '✕';
+        li.classList.toggle('nesplneno', !ok && hesloZkouseno);
+        li.querySelector('.znak').textContent = ok ? '✓' : (hesloZkouseno ? '✕' : '•');
         if (!ok) vseSplneno = false;
       });
       return vseSplneno;
@@ -191,6 +200,7 @@
     }
 
     function odeslatRegistraci(form) {
+      hesloZkouseno = true;
       const heslaOk = prekresliPodminky();
       const shodaOk = prekresliShodu();
       if (!form.email.value.trim()) { form.email.focus(); return false; }
@@ -203,7 +213,9 @@
       const h1 = document.getElementById('reg-heslo');
       const h2 = document.getElementById('reg-heslo2');
       if (!h1) return;
-      h1.addEventListener('input', () => { prekresliPodminky(); prekresliShodu(); });
+      h1.addEventListener('input', () => {
+        hesloZkouseno = true; prekresliPodminky(); prekresliShodu();
+      });
       h2.addEventListener('input', prekresliShodu);
       prekresliPodminky();
     });

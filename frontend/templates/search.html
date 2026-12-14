@@ -128,6 +128,8 @@
   .results.can-scroll-right .scroll-hint.right { opacity: 1; }
   .results.can-scroll-left .scroll-hint.left { opacity: 1; }
   .header-counter { position: absolute; top: 0; right: 0; z-index: 3; display: flex; justify-content: flex-end; transform: translateY(-100%); }
+  .hledani-prazdno { margin: 0; padding: 18px 12px; text-align: center; color: #555; }
+  .hledani-prazdno[hidden] { display: none; }
   .header-counter .bubble {
     background: var(--muted-bg, #e8f5e9);
     color: var(--muted-text, #1b5e20);
@@ -254,7 +256,7 @@
     </div>
     <div class="field">
       <label for="f-page">Strana</label>
-      <input id="f-page" type="text" placeholder="např. 12" />
+      <input id="f-page" type="text" inputmode="numeric" placeholder="např. 12" />
     </div>
     <div class="types">
       <label><input type="checkbox" id="t-public" checked> Veřejné</label>
@@ -350,6 +352,7 @@
         {% endfor %}
       </tbody>
     </table>
+    <p id="hledani-prazdno" class="hledani-prazdno" hidden>Žádná píseň neodpovídá hledání.</p>
     </div>
     <div class="scroll-hint left" aria-hidden="true"></div>
     <div class="scroll-hint right" aria-hidden="true"></div>
@@ -375,9 +378,40 @@
       const count = visible.length; // count songs (rows)
       const el = document.getElementById('count-books');
       if (el) el.textContent = `Zobrazeno písní: ${count}`;
+      const prazdno = document.getElementById('hledani-prazdno');
+      if (prazdno) prazdno.hidden = count > 0;
     }
 
+    // Strana: číslo přesně (1 nenajde 10-19), rozsah „10-15“, jiný text jako dřív část.
+    function stranaSedi(mp, p) {
+      if (!p) return true;
+      const n = parseInt(mp, 10);
+      const rozsah = p.match(/^\s*(\d+)\s*[-–]\s*(\d+)\s*$/);
+      if (rozsah) return !isNaN(n) && n >= +rozsah[1] && n <= +rozsah[2];
+      if (/^\s*\d+\s*$/.test(p)) return n === parseInt(p, 10);
+      return mp.includes(p);
+    }
+
+    // Filtry vydrží obnovení stránky (přidání písně stránku načte znovu) i návrat Zpět.
+    const KLIC_FILTRU = 'hledani-filtry';
+    const POLE = { fTitle, fAuthor, fBook, fPage };
+    const ZASKRTNUTI = { tPublic, tPrivate, tCizi };
+    function ulozFiltry() {
+      const f = {};
+      for (const [k, e] of Object.entries(POLE)) f[k] = e.value;
+      for (const [k, e] of Object.entries(ZASKRTNUTI)) if (e) f[k] = e.checked;
+      try { sessionStorage.setItem(KLIC_FILTRU, JSON.stringify(f)); } catch (_) { /* jen pohodlí */ }
+    }
+    try {
+      const f = JSON.parse(sessionStorage.getItem(KLIC_FILTRU) || 'null');
+      if (f) {
+        for (const [k, e] of Object.entries(POLE)) if (typeof f[k] === 'string') e.value = f[k];
+        for (const [k, e] of Object.entries(ZASKRTNUTI)) if (e && !e.disabled && typeof f[k] === 'boolean') e.checked = f[k];
+      }
+    } catch (_) { /* jen pohodlí */ }
+
     function apply() {
+      ulozFiltry();
       const rows = Array.from(document.querySelectorAll('#results-table tbody tr'));
       const t = normalizeStr(fTitle.value);
       const a = normalizeStr(fAuthor.value);
@@ -395,7 +429,7 @@
         const type = (tr.getAttribute('data-type') || '').trim(); // '' = public, jinak soukromy (vlastni nebo sdileny)
         const typeOk = tr.getAttribute('data-cizi') === '1' ? showCizi
           : (type === '' ? showPublic : showPrivate);
-        const ok = typeOk && (!t || mt.includes(t)) && (!a || ma.includes(a)) && (!b || mb.includes(b)) && (!p || mp.includes(p));
+        const ok = typeOk && (!t || mt.includes(t)) && (!a || ma.includes(a)) && (!b || mb.includes(b)) && stranaSedi(mp, p);
         tr.style.display = ok ? '' : 'none';
       });
 

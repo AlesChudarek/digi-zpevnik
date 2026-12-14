@@ -104,8 +104,9 @@ export function bodyTvaru(body) {
 // písně začíná číslování znovu. Vestavěné styly mají id stejné jako roli; vlastní styly
 // („Úzká sloka“) mají id v1, v2… a jednu z těchto rolí.
 export const ROLE = {
-  normalni: 'Text',
-  nadpis: 'Název písně',
+  // Stejně jako výchozí styly v liště (Normální, Název…) - jedna věc jedním jménem.
+  normalni: 'Normální',
+  nadpis: 'Název',
   autor: 'Autor',
   sloka: 'Sloka (čísluje se)',
   refren: 'Refrén (R:)',
@@ -276,6 +277,8 @@ export const schema = new Schema({
       inline: true, group: 'inline', selectable: false,
       toDOM: () => ['br'],
       parseDOM: [{ tag: 'br' }],
+      // Prostý text odstavce (popisky slok, hledání) - jinak „javorem“+„v“ = „javorev“.
+      leafText: () => ' ',
     },
 
     // dx, dy: posun proti výchozí poloze ze šablony, v em písma textu (škáluje s ním).

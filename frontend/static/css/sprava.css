@@ -5,8 +5,9 @@
 .sprava { max-width: 1200px; margin: 24px auto 40px; padding: 0 16px; box-sizing: border-box; }
 .sprava h1 { text-align: center; margin: 6px 0 18px; }
 
-.sprava-verze { text-align: center; margin: -8px 0 14px; font-size: 13px; color: var(--panel-muted, #666); }
-.sprava-verze strong { color: var(--panel-text, #222); }
+/* Řádek s verzí leží na pozadí stránky, ne na kartě - barva jako nadpis (text motivu). */
+.sprava-verze { text-align: center; margin: -8px 0 14px; font-size: 13px; color: inherit; opacity: 0.85; }
+.sprava-verze strong { color: inherit; }
 .sprava-karty { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 16px; }
 .sprava-karty a {
   padding: 8px 16px; border-radius: 999px; text-decoration: none; font-size: 14px;
@@ -145,6 +146,9 @@
 .zaznam th { font-size: 12px; color: var(--panel-muted, #666); font-weight: 600; }
 .zaznam td { overflow-wrap: anywhere; }
 .zaznam .kdy { white-space: nowrap; }
+/* Kdo/Komu: jméno a pod ním e-mail. Lámat jen v nouzi (<wbr> za @), ne uprostřed slova. */
+.zaznam td.osoba { overflow-wrap: break-word; min-width: 160px; }
+.zaznam-email { font-size: 12px; color: var(--panel-muted, #666); }
 
 /* Počet nových zpráv v kartě Zpětná vazba */
 .sprava-karty-pocet {

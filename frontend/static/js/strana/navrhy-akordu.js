@@ -42,15 +42,19 @@ function zacatkySlabik(znaky) {
     let zacatekSlabiky = i;
     let j = i;
     let prvni = true;
+    // Jádro slabiky: samohláska, nebo slabikotvorné r mezi souhláskami (Prv-ní, krk, smrt).
+    const souhl = (k) => k >= i && k < konec && !SAMOHLASKA.test(znaky[k].z);
+    const jadro = (k) => SAMOHLASKA.test(znaky[k].z)
+      || (znaky[k].z.toLowerCase() === 'r' && souhl(k - 1) && souhl(k + 1));
     while (j < konec) {
-      if (SAMOHLASKA.test(znaky[j].z)) {
+      if (jadro(j)) {
         zacatky.push(prvni ? i : zacatekSlabiky);
         prvni = false;
         const dvoj = j + 1 < konec && DVOJHLASKY.includes((znaky[j].z + znaky[j + 1].z).toLowerCase());
         j += dvoj ? 2 : 1;
         // Souhlásky do dalšího jádra patří k další slabice (zjednodušeně celé).
         zacatekSlabiky = j;
-        while (zacatekSlabiky < konec && !SAMOHLASKA.test(znaky[zacatekSlabiky].z)) zacatekSlabiky += 1;
+        while (zacatekSlabiky < konec && !jadro(zacatekSlabiky)) zacatekSlabiky += 1;
         // Mezi jádry víc souhlásek: první zůstává předchozí slabice („pís-ně“).
         const souhlasek = zacatekSlabiky - j;
         zacatekSlabiky = souhlasek >= 2 ? j + 1 : j;

@@ -45,6 +45,9 @@ A.dopocitej_nahledy = lambda *a, **k: None
 A.app.config["TESTING"] = True
 
 HESLO = "pratele-test"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 with A.app.app_context():
     # Čistý stav: bez přezdívek, fotek a přátelství z dřívějška, všichni ověření.
     A.Pratelstvi.query.delete()

@@ -12,6 +12,43 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.11.1 · 14. 12. 2026
+
+Opravy podle podrobného proklikání webu.
+
+- Editor stran:
+  - Tab v textu už nepřeskočí na tlačítko Smazat rámeček.
+  - Nabídka pravého tlačítka pracuje vždy s prvkem, na kterém se otevřela.
+  - Zalomená lišta nahoře už stranou nepohne.
+  - Stav „Neuložené změny“ se ukáže hned a po Zpět až na uloženou verzi se vrátí „Uloženo“.
+  - Ctrl/⌘+S funguje i z polí v liště a panelu.
+  - Šablona na straně s textem se nejdřív zeptá.
+  - Dvojí Enter za refrénem začne další sloku.
+  - Doplnit akordy počítá slabiky jako Prv-ní nebo krk.
+  - Kapátko nabere i barvu písma a akordu.
+  - Okno ovládání popisuje volné akordy, náplasti, kapátko a píseň v obsahu.
+  - Tmavý motiv má v pravém panelu čitelné barvy.
+  - Dlouhý název zpěvníku v hlavičce se zkrátí.
+  - Dotaz „Na straně není píseň“ se na nové straně ptá vždy.
+- Hledání:
+  - Strana hledá přesné číslo nebo rozsah (např. 10-15).
+  - Filtry vydrží přidání písně i návrat zpět.
+  - Prázdný výsledek ukáže hlášku.
+- Zpětná vazba: Enter dělá nový řádek, odesílá se Ctrl/⌘+Enter.
+- Neexistující adresa ukáže českou stránku s odkazy do zpěvníků.
+- Přihlášení a registrace:
+  - Popisky polí jsou přístupné.
+  - Pravidla hesla svítí červeně až po začátku psaní.
+- Vlastnictví zpěvníku jde předat jen účtu s ověřenou adresou.
+- Nový zpěvník bez názvu dostane název, který ještě v Mých zpěvnících není.
+- Opravené chybové hlášky polí v Upravit zpěvník.
+- Nápovědy už nezůstávají přes otevřené nabídky.
+- Ve Správě:
+  - Čitelný řádek s verzí.
+  - Záznam zásahů s přehlednými jmény.
+  - Iniciály místo nenačtené fotky.
+- Opravené texty a pomlčky na mnoha místech.
+
 ## 3.11.0 · 10. 12. 2026
 
 - Volné akordy v editoru stran: akord, který nepatří k žádnému písmenu a leží kdekoli

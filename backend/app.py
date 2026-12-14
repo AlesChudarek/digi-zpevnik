@@ -788,6 +788,52 @@ def _kvota_prekrocena(chyba):
         'zabrano_bytes': chyba.zabrano,
     }), 413
 
+
+# Chybové stránky (neexistující adresa, zakázaný přístup, chyba serveru). Bez nich Flask
+# ukazuje anglické „Not Found“. API vrací JSON ve stejném tvaru jako jinde
+# ({'ok': False, 'error': ...}), aby ho fetch v JS (posli, oznam) přečetl jako chybu.
+CHYBOVE_STRANKY = {
+    403: ('Přístup odepřen', 'K této stránce není přístup.'),
+    404: ('Stránka nenalezena',
+          'Stránka nebo zpěvník neexistuje (mohl být smazán nebo už není sdílený).'),
+    500: ('Chyba serveru', 'Stránku se kvůli chybě serveru nepodařilo zobrazit. '
+                           'Za chvíli to může fungovat znovu.'),
+}
+
+
+def _chybova_stranka(kod):
+    nadpis, text = CHYBOVE_STRANKY[kod]
+    if request.path.startswith('/api/') or request.is_json:
+        return jsonify({'ok': False, 'error': text}), kod
+    # Statické soubory a náhledy hledá prohlížeč sám (obrázky, ikony) - celá stránka
+    # s lištou by tam jen zbytečně zatěžovala server.
+    if request.path.startswith('/static/'):
+        return text, kod, {'Content-Type': 'text/plain; charset=utf-8'}
+    try:
+        prihlaseny = current_user.is_authenticated and not is_guest(current_user)
+        return render_template('chyba_stranky.html', kod=kod, nadpis=nadpis, text=text,
+                               guest=not prihlaseny), kod
+    except Exception:  # noqa: BLE001 - chybová stránka nesmí sama spadnout
+        app.logger.exception("Chybovou stránku %s se nepodařilo vykreslit", kod)
+        return text, kod, {'Content-Type': 'text/plain; charset=utf-8'}
+
+
+@app.errorhandler(403)
+def _chyba_403(_chyba):
+    return _chybova_stranka(403)
+
+
+@app.errorhandler(404)
+def _chyba_404(_chyba):
+    return _chybova_stranka(404)
+
+
+@app.errorhandler(500)
+def _chyba_500(_chyba):
+    # Rozbitá transakce by shodila i načtení uživatele pro lištu.
+    db.session.rollback()
+    return _chybova_stranka(500)
+
 # Správa loginu
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -1340,6 +1386,11 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    # Přihlášený účet nemá na přihlašovací stránce co dělat. Jen GET a ne host - host se
+    # přes tlačítko Přihlásit dostává právě sem, aby se přihlásil vlastním účtem.
+    if (request.method == 'GET' and current_user.is_authenticated
+            and not is_guest(current_user)):
+        return redirect(url_for('dashboard'))
     if request.method == 'POST':
         email = request.form['email']
         password = request.form['password']
@@ -1529,7 +1580,9 @@ def avatar(u, velikost=32):
     info = uzivatel_info(u)
     titulek = escape(info['jmeno'])
     if info['fotka']:
+        # data-inicialy/barva: když soubor fotky chybí, nahradí ji iniciálami JS v dashboard_base.
         return Markup(f'<img class="avatar" src="{escape(info["fotka"])}" alt="" draggable="false" '
+                      f'data-inicialy="{escape(info["inicialy"])}" data-barva="{info["barva"]}" '
                       f'width="{velikost}" height="{velikost}" title="{titulek}" '
                       f'style="--avatar: {velikost}px">')
     return Markup(f'<span class="avatar avatar-inicialy" aria-hidden="true" title="{titulek}" '
@@ -1845,7 +1898,8 @@ def novinky():
     """Co přinesla která verze. Veřejná stránka; přihlášenému zhasne tečku Novinek."""
     prihlaseny = current_user.is_authenticated and not is_guest(current_user)
     posledni = verze_webu.posledni_funkcni()
-    if prihlaseny and posledni and current_user.novinky_videne != posledni:
+    # Admin přihlášený jako uživatel mu přečtení nezapisuje (jako u aktivity účtu).
+    if prihlaseny and posledni and current_user.novinky_videne != posledni and not session.get('spravce_zpet'):
         current_user.novinky_videne = posledni
         db.session.commit()
     return render_template('novinky.html', verze=verze_webu.vsechny_verze(), guest=not prihlaseny)
@@ -2111,8 +2165,7 @@ def zapomenute_heslo():
                     )
                 except Exception as chyba:  # noqa: BLE001
                     app.logger.error("Obnova hesla pro %s se neodeslala: %s", email, chyba)
-        flash('Pokud u nás účet s touto adresou existuje, poslali jsme na ni odkaz '
-              'na obnovu hesla.', 'success')
+        flash('Pokud k adrese existuje účet, přijde na ni odkaz na obnovu hesla.', 'success')
         return redirect(url_for('login'))
     return render_template('heslo.html', rezim='zadost')
 
@@ -2728,7 +2781,7 @@ def clenove_zpevniku(songbook_id):
     sb = db.session.get(Songbook, songbook_id)
     if sb is None or not can_edit_songbook(current_user, sb):
         return jsonify({'ok': False, 'error': 'Zpěvník nenalezen.'}), 404
-    clenove = [uzivatel_info(u) for u in
+    clenove = [dict(uzivatel_info(u), smi_vlastnit=smi_tvorit(u)) for u in
                User.query.join(UserSongbookAccess, UserSongbookAccess.user_id == User.id)
                .filter(UserSongbookAccess.songbook_id == sb.id).order_by(User.email)]
     vlastnik = db.session.get(User, sb.owner_id) if sb.owner_id else None
@@ -2787,6 +2840,10 @@ def predej_vlastnictvi(songbook_id, user_id):
     clen = UserSongbookAccess.query.filter_by(songbook_id=sb.id, user_id=user_id).first()
     if clen is None:
         return jsonify({'ok': False, 'error': 'Vlastnictví jde předat jen členovi společných úprav.'}), 404
+    novy = db.session.get(User, user_id)
+    if novy is None or not smi_tvorit(novy):
+        # Stejné pravidlo jako pro založení zpěvníku: vlastníkem jen ověřený účet.
+        return jsonify({'ok': False, 'error': 'Vlastnictví jde předat jen účtu s ověřenou e-mailovou adresou.'}), 403
     db.session.delete(clen)
     Pozvanka.query.filter_by(songbook_id=sb.id, komu_id=user_id).delete()
     sb.owner_id = user_id
@@ -2910,6 +2967,54 @@ def zapis_zasah(akce, komu=None, zpevnik=None, podrobnosti=None):
               and jmeno_uzivatele(komu) != komu.email else getattr(komu, 'email', None)),
         zpevnik_id=getattr(zpevnik, 'id', None), zpevnik=getattr(zpevnik, 'title', None),
         podrobnosti=podrobnosti))
+
+
+# Uložené akce jsou v rodě („smazal zpěvník“) a zůstávají tak v DB i v testech;
+# stránka Záznam zásahů je ukazuje neosobně jako podstatná jména.
+POPIS_ZASAHU = {
+    'smazal účet (přihlášený jako uživatel)': 'Smazání účtu (při přihlášení jako uživatel)',
+    'změnil roli': 'Změna role',
+    'ověřil e-mail': 'Ověření e-mailu',
+    'změnil přezdívku': 'Změna přezdívky',
+    'smazal fotku': 'Smazání fotky',
+    'změnil limit místa': 'Změna limitu místa',
+    'odhlásil ze všech zařízení': 'Odhlášení ze všech zařízení',
+    'nastavil výjimku z mazání neaktivních': 'Nastavení výjimky z mazání neaktivních',
+    'zrušil výjimku z mazání neaktivních': 'Zrušení výjimky z mazání neaktivních',
+    'zablokoval účet': 'Zablokování účtu',
+    'odblokoval účet': 'Odblokování účtu',
+    'přihlásil se jako uživatel': 'Přihlášení jako uživatel',
+    'vrátil se z účtu uživatele': 'Návrat z účtu uživatele',
+    'smazal účet': 'Smazání účtu',
+    'smazal zpěvník': 'Smazání zpěvníku',
+    'odebral ze společného zpěvníku': 'Odebrání ze společného zpěvníku',
+    'zrušil pozvánku': 'Zrušení pozvánky',
+    'převedl zpěvník': 'Převod zpěvníku',
+    'zkopíroval si zpěvník': 'Kopie zpěvníku do vlastních',
+    'označil zpětnou vazbu za vyřešenou': 'Označení zpětné vazby za vyřešenou',
+    'vrátil zpětnou vazbu mezi nové': 'Vrácení zpětné vazby mezi nové',
+    'smazal zpětnou vazbu': 'Smazání zpětné vazby',
+    'upravil zpěvník': 'Úprava zpěvníku',
+    'smazal neaktivní účet': 'Smazání neaktivního účtu',
+}
+
+
+def popis_zasahu(akce):
+    """Akce ze záznamu k zobrazení; neznámou ukáže, jak je, s velkým písmenem."""
+    return POPIS_ZASAHU.get(akce) or (akce[:1].upper() + akce[1:])
+
+
+def osoba_zasahu(text, uid, ucty):
+    """Kdo/Komu v záznamu jako (jméno, e-mail). Jméno z účtu, pokud ještě existuje,
+    jinak z uloženého textu „Jméno (e-mail)“ nebo jen „e-mail“."""
+    if not text:
+        return None
+    m = re.fullmatch(r'(.*) \(([^()\s]+@[^()\s]+)\)', text)
+    jmeno, email = (m.group(1), m.group(2)) if m else (text, text)
+    u = ucty.get(uid)
+    if u is not None:
+        jmeno, email = jmeno_uzivatele(u), u.email
+    return {'jmeno': jmeno, 'email': email if '@' in email else None}
 
 
 def datum_zalozeni(sb):
@@ -3105,6 +3210,13 @@ def nova_strana():
     return render_template('navrh_strany.html', kontext=_kontext_editoru(sb, za=za))
 
 
+@app.route('/sprava')
+@app.route('/sprava/')
+def sprava():
+    """Holá adresa správy vede na první záložku. Oprávnění hlídá až cílová stránka."""
+    return redirect(url_for('sprava_zpevniku'))
+
+
 @app.route('/sprava/zpevniky')
 @login_required
 @jen_admin
@@ -3120,7 +3232,12 @@ def sprava_zpevniku():
 @jen_admin
 def sprava_zaznam():
     zaznam = ZasahAdmina.query.order_by(ZasahAdmina.cas.desc()).limit(500).all()
-    return render_template('sprava_zaznam.html', zaznam=zaznam, karta='zaznam')
+    idcka = {z.admin_id for z in zaznam} | {z.komu_id for z in zaznam}
+    ucty = {u.id: u for u in User.query.filter(User.id.in_(idcka - {None}))} if idcka - {None} else {}
+    radky = [dict(cas=z.cas, akce=popis_zasahu(z.akce), zpevnik=z.zpevnik, podrobnosti=z.podrobnosti,
+                  kdo=osoba_zasahu(z.admin, z.admin_id, ucty), komu=osoba_zasahu(z.komu, z.komu_id, ucty))
+             for z in zaznam]
+    return render_template('sprava_zaznam.html', zaznam=radky, karta='zaznam')
 
 
 ROLE_UZIVATELU = {'user': 'Uživatel', 'premium': 'Prémiový', 'admin': 'Správce'}
@@ -3737,6 +3854,9 @@ def _prevezmi_nahled_strany(stara, nova, zdroj):
         pass   # vyrobí se při prvním zobrazení jako dřív
 
 
+MAX_NAZEV_ZPEVNIKU = 100
+
+
 def nazev_kopie(nazev, vlastnik_id):
     """Název kopie zpěvníku: „Název (kopie)“, další „Název (kopie 2)“, „(kopie 3)“… -
     ne „(kopie) (kopie)“. Kopie kopie dostane číslo podle původního názvu."""
@@ -4047,7 +4167,7 @@ def pozadej_o_pratelstvi():
     if cil is None or cil.role == 'guest':
         return jsonify({'ok': False, 'error': 'Uživatel s touto adresou nemá účet.'}), 404
     if cil.id == current_user.id:
-        return jsonify({'ok': False, 'error': 'Sám sebe si do přátel přidat nejde.'}), 400
+        return jsonify({'ok': False, 'error': 'Vlastní adresu nejde přidat do přátel.'}), 400
     vztah = _vztah(current_user.id, cil.id)
     if vztah and vztah.prijato:
         return jsonify({'ok': False, 'error': f'{jmeno_uzivatele(cil)} už je mezi přáteli.'}), 400
@@ -5055,11 +5175,17 @@ def uloz_zpevnik(songbook_id=None):
     # Místo toho, kdo upravuje, a vlastníka před změnou - u nového jen zakladatel.
     pred = zjisti_mista(kontrolovani_pri_uprave(sb))
     try:
-        nazev = (request.form.get('nazev') or '').strip()
+        # Vícenásobné mezery pryč (jinak „Název  (kopie)“ v PDF i hledání), délka do 100.
+        nazev = re.sub(r'\s+', ' ', request.form.get('nazev') or '').strip()[:MAX_NAZEV_ZPEVNIKU]
         if nazev:
             sb.title = nazev
         elif songbook_id is None:
-            sb.title = 'Nový zpěvník' if sb.is_public else 'Můj zpěvník'
+            # Bez názvu výchozí, ale ne podruhé stejný (dva „Můj zpěvník“ nejdou rozlišit).
+            zaklad = 'Nový zpěvník' if sb.is_public else 'Můj zpěvník'
+            obsazene = {t for (t,) in db.session.query(Songbook.title).filter_by(owner_id=sb.owner_id)} if sb.owner_id else set()
+            sb.title, n = zaklad, 2
+            while sb.title in obsazene:
+                sb.title, n = f"{zaklad} {n}", n + 1
         barva = (request.form.get('barva') or '').strip()
         if re.fullmatch(r'#[0-9a-fA-F]{6}', barva):
             sb.color = barva

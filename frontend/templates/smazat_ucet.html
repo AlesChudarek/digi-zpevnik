@@ -12,13 +12,18 @@
       <ul class="seznam">
         {% for sb in zpevniky %}<li>{{ sb.title or sb.id }}</li>{% endfor %}
       </ul>
-      <p class="drobne">Písničky přidané do cizích zpěvníků tam zůstanou —
-         mažou se jen obrázky, na které už nikdo jiný neukazuje.</p>
+      <p class="drobne">Členové společných úprav dostanou kopii zpěvníku. Písničky přidané
+         do cizích zpěvníků tam zůstanou – mažou se jen obrázky, na které už nikdo jiný
+         neukazuje.</p>
     {% else %}
-      <p>Účet nemá žádné vlastní zpěvníky, takže se maže jen samotný účet.</p>
+      <p>Účet nemá žádné vlastní zpěvníky.</p>
     {% endif %}
 
-    <p class="varovani">Tuhle akci nejde vzít zpět.</p>
+    {# Odpovídá tomu, co maže zrus_ucet() v app.py. #}
+    <p>Zmizí i přátelství a žádosti o přátelství, odeslané i přijaté pozvánky, členství
+       ve společných zpěvnících, šablony stran a profilová fotka.</p>
+
+    <p class="varovani">Akce je nevratná.</p>
 
     <form method="POST">
       <label for="potvrzeni">Pro potvrzení opsat e-mailovou adresu účtu:</label>

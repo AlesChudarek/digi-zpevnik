@@ -7,7 +7,8 @@
 // Barva se čte z původního obrázku (skenu) v plném rozlišení, ne z obrazovky - na ní je
 // sken zmenšený a barvy rozmazané. Nabírá se průměr 3 × 3 pixely: papír skenu je zrnitý
 // a jediný pixel bývá o kus tmavší nebo světlejší než okolí. Na náplasti a podkladu
-// akordu je to jejich barva, jinde na straně bílá papíru. Text kapátko nevidí.
+// akordu je to jejich barva, jinde na straně bílá papíru. Nad písmenem textu nebo akordu
+// je to barva písma (lupa pak ukáže jen tu barvu - text se nerastruje).
 //
 // Prvky se hledají podle polohy (jako prvkyPodBodem v navrh.js), ne podle toho, na co
 // by šlo kliknout: zamčený sken klik propouští, a právě z něj se barva bere nejčastěji.
@@ -69,10 +70,46 @@ function vPrvku(dom, x, y, k) {
   return lx >= 0 && ly >= 0 && lx <= w && ly <= h ? [lx, ly] : null;
 }
 
+const zRgb = (c) => { const m = (c || '').match(/[\d.]+/g); return m && m.length >= 3 ? m.slice(0, 3).map(Number) : null; };
+
+// Písmeno textu nebo akord pod bodem: jeho barva, nebo null. Rámeček textu bývá přes celou
+// stranu a průhledný, proto se bere jen bod přímo na písmenu (obdélník znaku), ne prázdné
+// místo v odstavci.
+function pismenoPodBodem(stranka, x, y) {
+  const vrstva = document.querySelector('.kapatko-vrstva');
+  const pe = vrstva ? vrstva.style.pointerEvents : null;
+  if (vrstva) vrstva.style.pointerEvents = 'none';
+  try {
+    const nahore = document.elementsFromPoint(x, y).find((e) => stranka.contains(e) && e !== stranka);
+    if (!nahore) return null;
+    const akord = nahore.closest('.akord');
+    if (akord) return zRgb(getComputedStyle(akord).color);
+    if (nahore.closest('.ps-tvar, .ps-obrazek, .ps-volny-akord') || !nahore.closest('.ps-ramecek')) return null;
+    let uzel = null, off = 0;
+    if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { uzel = c.offsetNode; off = c.offset; } }
+    else if (document.caretRangeFromPoint) { const c = document.caretRangeFromPoint(x, y); if (c) { uzel = c.startContainer; off = c.startOffset; } }
+    if (!uzel || uzel.nodeType !== 3 || !stranka.contains(uzel)) return null;
+    const r = document.createRange();
+    for (const i of [off - 1, off]) {
+      if (i < 0 || i >= uzel.length || /\s/.test(uzel.data[i])) continue;
+      r.setStart(uzel, i);
+      r.setEnd(uzel, i + 1);
+      for (const b of r.getClientRects()) {
+        if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return zRgb(getComputedStyle(uzel.parentElement).color);
+      }
+    }
+    return null;
+  } finally {
+    if (vrstva) vrstva.style.pointerEvents = pe;
+  }
+}
+
 // Co je na straně pod bodem: { img, px, py } (pixel obrázku), { barva }, nebo null mimo stranu.
 function podBodem(stranka, x, y, k) {
   const s = stranka.getBoundingClientRect();
   if (x < s.left || x > s.right || y < s.top || y > s.bottom) return null;
+  const pismo = pismenoPodBodem(stranka, x, y);
+  if (pismo) return { barva: pismo };
   const prvky = [...stranka.querySelectorAll('.stranka-obsah > .ps-obrazek, .stranka-obsah > .ps-tvar, .stranka-obsah > .ps-volny-akord.s-pozadim')];
   // Odshora dolů: vyšší z-index, při shodě později v dokumentu.
   const vrstva = (o) => parseInt(o.style.zIndex, 10) || 0;

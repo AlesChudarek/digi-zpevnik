@@ -39,6 +39,9 @@ A.PROFILY_DIR.mkdir()
 A.schedule_export_warm = lambda *a, **k: None
 A.dopocitej_nahledy = lambda *a, **k: None   # podproces by běžel nad skutečnými daty
 A.app.config["TESTING"] = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 
 selhani = []
 

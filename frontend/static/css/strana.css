@@ -17,7 +17,10 @@
   --ram: var(--panel-border, #e2e2e2);
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 300px;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* Kontextová lišta má pevný řádek 44 px: když se zalomí (víc voleb, užší okno),
+     další řádek leží přes horní okraj plochy, strana se neposune (klik by jinak mířil
+     jinam, než kam uživatel cílil). */
+  grid-template-rows: auto 44px minmax(0, 1fr) auto;
   grid-template-areas: "hlava hlava hlava" "nastroje kontext panel" "nastroje plocha panel" "dole dole dole";
   margin: 8px 10px 0; box-sizing: border-box; height: calc(100vh - 80px);
   background: var(--panel-bg, #fff); color: var(--panel-text, #222);
@@ -62,9 +65,15 @@
 .hlava-stred { display: flex; gap: 2px; }
 .hlava-vpravo { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .hlava-nazev { font-weight: 600; padding: 0 6px; }
-.navrh-hlava .kde-strana { padding: 0 8px 0 4px; flex: 0 1 auto; min-width: 0; }
+/* Odkaz zpět do zpěvníku: šipka a název na jednom řádku, dlouhý název končí „…“ (celý
+   je v title) - nesmí přetéct pod Zpět/Znovu. Barva textu panelu, ne modrá odkazu. */
+.navrh-hlava .kde-strana {
+  padding: 0 8px 0 4px; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px;
+  color: inherit; text-decoration: none; border-radius: 6px;
+}
+.navrh-hlava .kde-strana:hover .kde-nazev { text-decoration: underline; }
 .navrh-hlava .kde-sipka { font-size: 20px; line-height: 1; }
-.navrh-hlava .kde-nazev { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16em; }
+.navrh-hlava .kde-nazev { display: block; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16em; }
 /* Listování uprostřed spodní lišty: výrazné šipky, číslo a Přidat stranu. */
 .navrh-listovani {
   display: flex; align-items: center; gap: 4px; padding: 3px; flex: none;
@@ -146,7 +155,9 @@
 .navrh-kontext {
   grid-area: kontext; display: flex; align-items: flex-start; gap: 8px; min-height: 44px; box-sizing: border-box;
   padding: 6px 10px; border-bottom: 1px solid var(--ram);
+  align-self: start; position: relative; z-index: 40; background: var(--panel-bg, #fff);
 }
+.navrh-kontext.zalomena { box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12); }
 .kontext-stitek {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 8px; flex: none;
   border-radius: 999px; background: rgba(26, 115, 232, 0.1); color: var(--akcent);
@@ -263,7 +274,8 @@
   grid-area: panel; overflow-y: auto; display: flex; flex-direction: column; font-size: 14px;
   border-left: 1px solid var(--ram);
 }
-.navrh-panel .karta { padding: 12px 14px 14px; border-bottom: 1px solid var(--ram); }
+/* Obecná .karta webu je bílá s tmavým textem - v panelu (i v tmavém motivu) barvy panelu. */
+.navrh-panel .karta { padding: 12px 14px 14px; border-bottom: 1px solid var(--ram); background: transparent; color: inherit; }
 /* Záložky panelu: pevně nahoře, obsah pod nimi se posouvá. */
 .panel-zalozky {
   position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; padding: 6px 8px;
@@ -275,6 +287,7 @@
 }
 @media (hover: hover) { .panel-zalozky button:hover:not(.aktivni) { background: var(--panel-btn-bg, #f0f0f0); } }
 .panel-zalozky button.aktivni { background: var(--brand-dark, #1b5e20); color: #fff; }
+html.theme-dark .panel-zalozky button.aktivni, html.theme-dark .navrh-hlava button.aktivni, html.theme-dark .navrh-kontext button.aktivni { background: var(--brand, #40598e); }
 .panel-obsah { display: flex; flex-direction: column; }
 .panel-obsah[hidden] { display: none; }
 .navrh-panel h3 {
@@ -321,13 +334,13 @@
 .sloky-akordu .sloka-popis { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .sloky-akordu .sloka-pocet { color: var(--panel-muted, #666); font-size: 12px; white-space: nowrap; }
 .navrh-panel .sloky-akordu button { padding: 3px 8px; font-size: 12.5px; white-space: nowrap; }
-.navrh-panel .sloky-akordu button.smazat { color: #b00020; }
+.navrh-panel .sloky-akordu button.smazat { color: var(--panel-error, #b00020); }
 .navrh-panel button {
   display: inline-flex; align-items: center; gap: 4px;
   background: var(--panel-btn-bg, #f0f0f0); color: var(--panel-btn-text, #333);
   border: 0; border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13.5px; cursor: pointer;
 }
-@media (hover: hover) { .navrh-panel button:hover { background: var(--panel-btn-hover, #e2e2e2); } }
+@media (hover: hover) { .navrh-panel button:hover:not(.aktivni) { background: var(--panel-btn-hover, #e2e2e2); } }
 .navrh-panel .ikona-v-panelu { width: 16px; height: 16px; }
 
 /* Seznam stylů: ukázka každého stylu jeho vlastním písmem na bílém papíře (i v tmavém

@@ -1,5 +1,5 @@
 {% extends "dashboard_base.html" %}
-{% block title %}Editor strany - DigiZpěvník{% endblock %}
+{% block title %}Editor strany – DigiZpěvník{% endblock %}
 {% block content %}
 {# Editor navržené strany, krok 1 (TODO bod 11): zatím jen pro admina a bez ukládání do
    zpěvníku. Skripty jsou ES moduly; mapa importů dává každému modulu verzi podle data
@@ -12,7 +12,7 @@
 <script>document.documentElement.classList.add('navrh-ukazka');</script>
 <div class="navrh-ukazka-pruh" role="note">
   <span class="pruh-znak" aria-hidden="true">i</span>
-  <span><b>Ukázka editoru</b> - úpravy se neukládají a strana se nedá stáhnout ani vytisknout.
+  <span><b>Ukázka editoru</b> – úpravy se neukládají a strana se nedá stáhnout ani vytisknout.
   {% if guest %}Editor strany je pro přihlášené uživatele s prémiovým účtem.{% else %}Editor strany je pro prémiové účty.{% endif %}</span>
 </div>
 <span id="logo-ukazky" data-src="{{ static_bust('img/logo/handicao_zlin.svg') }}" hidden></span>
@@ -87,7 +87,7 @@
   <header class="navrh-hlava navrh-lista" aria-label="Strana">
     <div class="hlava-vlevo kde">
       {% if kontext %}
-      <a class="kde-strana" id="zpet-do-zpevniku" href="{{ kontext.zpet }}" data-napoveda="Zpět do editoru zpěvníku">
+      <a class="kde-strana" id="zpet-do-zpevniku" href="{{ kontext.zpet }}" data-napoveda="Zpět do editoru zpěvníku {{ kontext.nazev }}">
         <span class="kde-sipka" aria-hidden="true">‹</span>
         <span class="kde-nazev">{{ kontext.nazev }}</span>
       </a>
@@ -116,12 +116,12 @@
   <nav class="navrh-nastroje" role="toolbar" aria-orientation="vertical" aria-label="Nástroje">
     <button type="button" class="nastroj" data-prikaz="vybrat" data-napoveda="Výběr: klik do textu ho upraví, klik na prvek ho vybere, klik na prázdné místo výběr zruší (Esc)"><svg><use href="#i-kurzor"/></svg><span>Výběr</span></button>
     <button type="button" class="nastroj" data-prikaz="ramecek" data-napoveda="Nový textový rámeček: klik nebo tažení kdekoli na straně, i přes jiný text. Upravit text jde klikem do něj s nástrojem Výběr."><svg><use href="#i-ramecek"/></svg><span>Nový text</span></button>
-    <button type="button" class="nastroj" data-prikaz="akordy" data-napoveda="Vložit akordy: klik na písmeno vloží akord (na písmenu s akordem ho otevře). Hotový akord jde upravit a přetáhnout i bez nástroje. Esc konec."><svg><use href="#i-akord"/></svg><span>Vložit akordy</span></button>
+    <button type="button" class="nastroj" data-prikaz="akordy" data-napoveda="Vložit akordy: klik na písmeno vloží akord k textu (na písmenu s akordem ho otevře), klik nebo tažení mimo text vloží volný akord. Hotový akord jde upravit a přetáhnout i bez nástroje. Esc konec."><svg><use href="#i-akord"/></svg><span>Vložit akordy</span></button>
     <button type="button" class="nastroj" data-prikaz="obrazek" data-napoveda="Vložit obrázek (jde i přetáhnout na stranu nebo vložit ze schránky)"><svg><use href="#i-obrazek"/></svg><span>Obrázek</span></button>
-    <button type="button" class="nastroj" data-prikaz="naplast" data-napoveda="Náplast: obdélník, elipsa, trojúhelník nebo volný tvar s barvou - ozdoba, nebo zakryje část obrázku (třeba vypálené číslo strany)"><svg><use href="#i-naplast"/></svg><span>Náplast</span></button>
+    <button type="button" class="nastroj" data-prikaz="naplast" data-napoveda="Náplast: obdélník, elipsa, trojúhelník nebo volný tvar s barvou – ozdoba, nebo zakryje část obrázku (třeba vypálené číslo strany)"><svg><use href="#i-naplast"/></svg><span>Náplast</span></button>
     <button type="button" class="nastroj" data-prikaz="cislo" data-napoveda="Číslo strany: zapne číslování a vybere číslo (táhnout, upravit vzhled). Platí pro celý zpěvník."><svg><use href="#i-cislo"/></svg><span>Číslo</span></button>
     <span class="nastroje-oddelovac" aria-hidden="true"></span>
-    <button type="button" class="nastroj pripravuje" data-pripravuje="Vložení písně s akordy z webu nebo z ChordPro" data-napoveda="Vložit píseň s akordy z webu nebo ChordPro - připravuje se"><svg><use href="#i-import"/></svg><span>Import</span></button>
+    <button type="button" class="nastroj pripravuje" data-pripravuje="Vložení písně s akordy z webu nebo z ChordPro" data-napoveda="Vložit píseň s akordy z webu nebo ChordPro – připravuje se"><svg><use href="#i-import"/></svg><span>Import</span></button>
     <input type="file" id="soubor-obrazku" accept="image/*" hidden>
   </nav>
 
@@ -189,7 +189,7 @@
     </div>
     <div class="skupina" id="vybrany-obrazek" hidden>
       <span class="skupina-popis" id="obrazek-podklad" hidden>Sken strany: zamčený, leží vespod. Odemčený je obyčejný obrázek.</span>
-      <button type="button" class="s-popisem pripravuje" data-pripravuje="Oříznutí obrázku" data-napoveda="Oříznout - připravuje se"><svg><use href="#i-orez"/></svg>Oříznout</button>
+      <button type="button" class="s-popisem pripravuje" data-pripravuje="Oříznutí obrázku" data-napoveda="Oříznout – připravuje se"><svg><use href="#i-orez"/></svg>Oříznout</button>
       <button type="button" class="ikona nebezpecne" id="obrazek-smazat" data-napoveda="Smazat obrázek (Delete)" aria-label="Smazat obrázek"><svg><use href="#i-kos"/></svg></button>
     </div>
     {# Číslo strany (vybrané klikem na straně): vzhled; poloha tažením, náhled dvojstrany
@@ -231,8 +231,8 @@
     <div class="skupina" data-pro="strana">
       <button type="button" class="s-popisem" data-prikaz="sablony" data-napoveda="Použít šablonu: obsah strany nahradí její rozvržení (Zpět ho vrátí)">Šablona…</button>
       {% if kontext %}<button type="button" class="s-popisem" data-prikaz="ulozit-sablonu" data-napoveda="Uložit rozvržení této strany jako vlastní šablonu">Uložit jako šablonu…</button>{% endif %}
-      <button type="button" class="s-popisem pripravuje" data-pripravuje="Pozadí strany (barva nebo obrázek)" data-napoveda="Pozadí strany - připravuje se">Pozadí</button>
-      <button type="button" class="s-popisem pripravuje" data-pripravuje="Okraje sazby, mřížka a vodítka při přesunu prvků" data-napoveda="Vodítka a mřížka - připravuje se">Vodítka</button>
+      <button type="button" class="s-popisem pripravuje" data-pripravuje="Pozadí strany (barva nebo obrázek)" data-napoveda="Pozadí strany – připravuje se">Pozadí</button>
+      <button type="button" class="s-popisem pripravuje" data-pripravuje="Okraje sazby, mřížka a vodítka při přesunu prvků" data-napoveda="Vodítka a mřížka – připravuje se">Vodítka</button>
     </div>
     <span class="kontext-napoveda" id="kontext-napoveda"></span>
     </div>
@@ -368,6 +368,10 @@
             <dt>Potvrdit / další</dt><dd><kbd>Enter</kbd> / <kbd>Tab</kbd></dd>
             <dt>Posun akordu</dt><dd>tažení; přichytí se k nejbližšímu písmenu (svítí) a k výšce sousedů. <kbd>Alt</kbd> drží původní písmeno, <kbd>Shift</kbd> jen vodorovně</dd>
             <dt>Akordy do další sloky</dt><dd>panel Akordy, „Akordy slok“: Doplnit (vezmou se z předchozí sloky po slabikách)</dd>
+            <dt>Volný akord</dt><dd>nástroj Vložit akordy a klik mimo text; tažením přes akord na skenu vznikne akord velký jako tažená plocha</dd>
+            <dt>Zakrýt akord na skenu</dt><dd>zaškrtnout „S podkladem“ (barva podkladu, obvykle bílá) a táhnout přes původní akord; větší nebo nepravidelnou plochu zakryje Náplast</dd>
+            <dt>Zarovnat volné akordy</dt><dd>při tažení se přichytí na výšku jiného volného akordu; víc vybraných: „Zarovnat na výšku“</dd>
+            <dt>Transpozice</dt><dd>panel Akordy, Transpozice: všechny akordy strany o půltón výš nebo níž (i volné)</dd>
           </dl>
         </section>
         <section>
@@ -381,9 +385,12 @@
             <dt>Velikost, otočení vybraných</dt><dd>rohy společného rámečku (písmo zůstane), kolečko pod ním</dd>
             <dt>O vrstvu výš / níž</dt><dd><kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></dd>
             <dt>Do popředí / do pozadí</dt><dd><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></dd>
-            <dt>Prvek pod jiným</dt><dd><kbd>Alt</kbd>+klik (opakovaně dál dolů, i zamčený obrázek nebo náplast - klik jimi jinak projde skrz); takhle vybraný prvek jde táhnout</dd>
+            <dt>Prvek pod jiným</dt><dd><kbd>Alt</kbd>+klik (opakovaně dál dolů, i zamčený obrázek nebo náplast – klik jimi jinak projde skrz); takhle vybraný prvek jde táhnout</dd>
             <dt>Nabídka prvku</dt><dd>pravé tlačítko na obrázku nebo náplasti</dd>
-            <dt>Číslo strany</dt><dd>tažením na straně; přichytí se ke středu a k okrajům</dd>
+            <dt>Číslo strany</dt><dd>nástroj Číslo, pak tažením na straně; přichytí se ke středu a k okrajům</dd>
+            <dt>Náplast</dt><dd>barevný tvar přes část strany (zakrytí skenu, ozdoba): klik vloží obdélník, tažení libovolně velký; volný tvar klikáním bodů, uzavře klik na první bod</dd>
+            <dt>Barva ze strany</dt><dd>kapátko vedle pole barvy: lupa ukáže pixely, klik nabere barvu (papír skenu, náplast, písmo); <kbd>Esc</kbd> zruší</dd>
+            <dt>Šablona strany</dt><dd>v liště bez výběru „Šablona…“; nahradí obsah strany, vrátí ho Zpět</dd>
           </dl>
         </section>
         <section>
@@ -391,6 +398,7 @@
           <dl>
             <dt>Zpět / Znovu</dt><dd><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></dd>
             <dt>Uložit</dt><dd><kbd>Ctrl</kbd>+<kbd>S</kbd></dd>
+            <dt>Píseň do obsahu</dt><dd>panel Píseň, „+ Přidat píseň“ (název a autor se vezmou z odstavců Název a Autor) – jinak strana není v obsahu zpěvníku ani v hledání</dd>
             <dt>Ukončit nástroj</dt><dd><kbd>Esc</kbd></dd>
           </dl>
           <p class="poznamka">Na Macu místo <kbd>Ctrl</kbd> <kbd>⌘</kbd> a místo <kbd>Alt</kbd> <kbd>⌥</kbd>.</p>
@@ -448,11 +456,11 @@
     </div>
     <div class="panel-obsah" data-panel="text" role="tabpanel">
     <section class="karta" id="panel-znacka" hidden>
-      <h2>Značka sloky</h2>
+      <h2 id="znacka-nadpis">Značka sloky</h2>
       <label class="radek-pole">Značka
         <input type="text" id="znacka-sloky" maxlength="8" autocomplete="off">
       </label>
-      <p class="poznamka">Prázdné = číslo automaticky. Ručně zadané číslo (např. 5.) posune i další sloky.</p>
+      <p class="poznamka" id="znacka-poznamka">Prázdné = číslo automaticky. Ručně zadané číslo (např. 5.) posune i další sloky.</p>
     </section>
     <section class="karta">
       <h2>Styly odstavců</h2>

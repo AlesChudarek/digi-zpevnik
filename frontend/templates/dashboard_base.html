@@ -39,6 +39,24 @@
         e.preventDefault();
       }, true);
     })();
+
+    /* Kolečko s fotkou, jejíž soubor chybí (404): místo rozbitého obrázku iniciály,
+       jako u účtu bez fotky. Jedno místo pro celý web - avatar() v app.py, kolecko()
+       ve správě i avatarEl() v JS dávají fotce data-inicialy a data-barva. Chyba
+       obrázku nebublá, proto zachycení; tady v <head>, aby stihlo i obrázky ze šablony. */
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.classList.contains('avatar')
+          || img.dataset.inicialy === undefined) return;
+      const el = document.createElement('span');
+      el.className = 'avatar avatar-inicialy';
+      el.setAttribute('aria-hidden', 'true');
+      el.textContent = img.dataset.inicialy || '?';
+      el.style.cssText = img.style.cssText;
+      el.style.background = img.dataset.barva || '#607d8b';
+      if (img.title) el.title = img.title;
+      img.replaceWith(el);
+    }, true);
   </script>
   <script src="{{ static_bust('js/napoveda.js') }}" defer></script>
   {% if current_user.is_authenticated and smi_navrhovat(current_user) %}
@@ -630,7 +648,7 @@
     {% if messages %}
       <div class="hlasky">
         {% for category, message in messages %}
-          <div class="hlaska hlaska-{{ category }}">{{ message }}</div>
+          <div class="hlaska hlaska-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
         {% endfor %}
       </div>
     {% endif %}
@@ -860,7 +878,15 @@
       }
       document.body.appendChild(el);
       requestAnimationFrame(() => el.classList.add('vidit'));
-      setTimeout(() => { el.classList.remove('vidit'); setTimeout(() => el.remove(), 300); }, volby.zpet ? 7000 : 3500);
+      // Najetí myší nebo fokus odpočet zastaví (na Zpět musí být čas dojet).
+      const doba = volby.zpet ? 8000 : 3500;
+      let casovac = null;
+      const odpocet = () => { clearTimeout(casovac); casovac = setTimeout(() => { el.classList.remove('vidit'); setTimeout(() => el.remove(), 300); }, doba); };
+      el.addEventListener('mouseenter', () => clearTimeout(casovac));
+      el.addEventListener('focusin', () => clearTimeout(casovac));
+      el.addEventListener('mouseleave', odpocet);
+      el.addEventListener('focusout', odpocet);
+      odpocet();
     };
     document.addEventListener('DOMContentLoaded', () => {
       let ulozene = null;
@@ -906,8 +932,11 @@
       let el;
       if (info && info.fotka) {
         el = document.createElement('img');
-        el.src = info.fotka;
         el.alt = '';
+        // Pro náhradu iniciálami, když fotka nejde načíst (posluchač chyb v <head>).
+        el.dataset.inicialy = info.inicialy || '?';
+        el.dataset.barva = info.barva || '#607d8b';
+        el.src = info.fotka;
       } else {
         el = document.createElement('span');
         el.className = 'avatar-inicialy';

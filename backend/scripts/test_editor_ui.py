@@ -30,6 +30,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB}"
 os.environ.setdefault("FLASK_SECRET_KEY", "editor-ui")
 
 import backend.app as A  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 from PIL import Image  # noqa: E402
 from werkzeug.security import generate_password_hash  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
@@ -619,7 +622,7 @@ def main():
         druhy.wait_for_selector("#share-clenove:not([hidden])")
         # Mezera mezi kolečkem a jménem - dřív kolečko zůstalo vlevo a text ujel doprava.
         radky = druhy.evaluate("""() => [...document.querySelectorAll('#share-clenove .share-clen')].map(r => {
-            const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, { acceptNode: n => n.textContent.trim() ? 1 : 3 });
+            const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, { acceptNode: n => n.textContent.trim() && !n.parentElement.closest('.avatar, [class*=avatar]') ? 1 : 3 });
             const t = w.nextNode(), rg = document.createRange(); rg.selectNodeContents(t);
             const kolecko = r.querySelector('img, .avatar, [class*=avatar]') || r.firstElementChild;
             return [r.textContent.trim().slice(0, 40),

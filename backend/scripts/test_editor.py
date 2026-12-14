@@ -31,6 +31,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB}"
 os.environ.setdefault("FLASK_SECRET_KEY", "editor")
 
 import backend.app as A  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 from PIL import Image  # noqa: E402
 
 OBRAZKY = TMP / "images"

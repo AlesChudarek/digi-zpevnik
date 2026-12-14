@@ -34,6 +34,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB}"
 os.environ.setdefault("FLASK_SECRET_KEY", "ctecka-navrhu")
 
 import backend.app as A  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 from werkzeug.security import generate_password_hash  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -370,7 +373,7 @@ def test_skenu(p, base):
        and page.evaluate("document.querySelector('.navrh').classList.contains('rezim-naplasti')"))
     page.keyboard.press("Escape")
     page.click('[data-prikaz="ulozit"]')
-    page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+    page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
     with A.app.app_context():
         st = A.db.session.get(A.Strana, strana_id)
         navrh_id, obrazky = st.navrzena_id, [o.id for o in (st.navrzena.obrazky if st.navrzena else [])]
@@ -401,7 +404,7 @@ def test_skenu(p, base):
        and sken[0]["podklad"] is True, sken)
     page.evaluate("(() => { const v = navrhStrany.view; v.dispatch(v.state.tr.insertText('Z', 2)); })()")
     page.click('[data-prikaz="ulozit"]')
-    page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+    page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
     with A.app.app_context():
         A.db.session.expire_all()
         l2, p2 = A.db.session.get(A.Strana, leva_id), A.db.session.get(A.Strana, prava_id)

@@ -1,6 +1,17 @@
 {% extends "dashboard_base.html" %}
 {% block title %}Záznam zásahů{% endblock %}
 {% block content %}
+{# Jméno a pod ním menší e-mail (jako v Uživatelích); zalomit jde jen za @. #}
+{% macro osoba(o) -%}
+  {%- if o and o.email -%}
+    {%- set adresa -%}{{ o.email.split('@')[0] }}@<wbr>{{ o.email.split('@', 1)[1] }}{%- endset -%}
+    {%- if o.jmeno != o.email -%}
+      <strong>{{ o.jmeno }}</strong><br><span class="zaznam-email">{{ adresa }}</span>
+    {%- else -%}{{ adresa }}{%- endif -%}
+  {%- elif o -%}{{ o.jmeno }}
+  {%- else -%}<span class="sz-ztlumene">–</span>
+  {%- endif -%}
+{%- endmacro %}
 <link rel="stylesheet" href="{{ static_bust('css/sprava.css') }}">
 <div class="sprava">
   <h1>Záznam zásahů</h1>
@@ -16,11 +27,11 @@
         {% for z in zaznam %}
         <tr>
           <td class="kdy">{{ z.cas.strftime('%-d. %-m. %Y %H:%M') }}</td>
-          <td>{{ z.admin }}</td>
+          <td class="osoba">{{ osoba(z.kdo) }}</td>
           <td>{{ z.akce }}</td>
-          <td>{{ z.komu or '' }}</td>
-          <td>{{ z.zpevnik or '' }}</td>
-          <td class="sz-ztlumene">{{ z.podrobnosti or '' }}</td>
+          <td class="osoba">{{ osoba(z.komu) }}</td>
+          <td>{% if z.zpevnik %}{{ z.zpevnik }}{% else %}<span class="sz-ztlumene">–</span>{% endif %}</td>
+          <td class="sz-ztlumene">{{ z.podrobnosti or '–' }}</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -34,6 +34,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB}"
 os.environ.setdefault("FLASK_SECRET_KEY", "navrh-zpevnik")
 
 import backend.app as A  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 from werkzeug.security import generate_password_hash  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -144,7 +147,7 @@ def main():
                and page.locator("#es-seznam .es-mezera.posledni").count() == 1)
             page.click("#es-seznam .es-mezera.posledni .es-vlozit")
             ok("plus nabídne prázdnou a navrženou stranu",
-               page.locator(".es-nabidka-vlozeni button").all_inner_texts() == ["Prázdná strana", "✎ Navrhnout stranu"],
+               page.locator(".es-nabidka-vlozeni button").all_inner_texts() == ["Prázdná strana", "✎ Strana v editoru stran"],
                page.locator(".es-nabidka-vlozeni button").all_inner_texts())
             page.click(".es-nabidka-vlozeni button:has-text('Prázdná strana')")
             ok("prázdná strana se přidá na konec", page.locator("#es-seznam .es-strana").count() == 3)
@@ -164,13 +167,13 @@ def main():
             ok("šipka výš je na stejné vodorovné jako ✕", abs(radek["nahoruVsKriz"]) <= 0.5, radek["nahoruVsKriz"])
             ok("šipka níž začíná na horní hraně psacího pole", abs(radek["doluVsPole"]) <= 0.5, radek["doluVsPole"])
             ok("prázdná strana má v náhledu ikonu, ne obrázek", radek["prazdnaIkona"] and radek["obrazkuVNahledu"] == 0, radek)
-            ok("ikony mají popisek", radek["popisky"] == ["Navrhnout stranu v editoru stran", "Nahradit stranu obrázkem",
+            ok("ikony mají popisek", radek["popisky"] == ["Otevřít v editoru stran", "Nahradit stranu obrázkem",
                                                           "Duplikovat stranu", "Odebrat stranu"],
                radek["popisky"])
 
             print("\n── navrhnout novou stranu (zpěvník má neuložené změny) ──")
             page.click("#es-seznam .es-mezera.prvni .es-vlozit")
-            page.click(".es-nabidka-vlozeni button:has-text('Navrhnout stranu')")
+            page.click(".es-nabidka-vlozeni button:has-text('Strana v editoru stran')")
             page.wait_for_selector("#app-confirm-overlay", state="visible")
             tlacitka = page.locator("#app-confirm-overlay button:visible").all_inner_texts()
             ok("zeptá se: uložit a přejít / přejít bez uložení / zůstat",
@@ -327,7 +330,7 @@ def main():
             ok("Uložit se srozumitelně zeptá: i stranu 6 / jen stranu 7 / zrušit", tlacitka == ["Uložit i stranu 6", "Uložit jen stranu 7", "Zrušit"]
                and zprava == "Neuložené změny má i strana 6 (rozpracovaná při listování). Uložit i ji?", (tlacitka, zprava))
             page.click("#app-confirm-save")
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
             s2 = strany_db()
             ok("Uložit všechny uloží obě rozdělané strany do zpěvníku", s2[1][1] and s2[2][1], s2)
             ok("výstraha zmizí", page.is_hidden("#neulozene-jinde"))
@@ -398,7 +401,7 @@ def main():
             ok("rámeček přes hřbet: při uložení krátká otázka, obě strany nebo jedna",
                zprava == "Přes hřbet dvojstrany přesahují prvky (1). Zachovat je na obou stranách, nebo jen na té, kde je jich větší část?", zprava)
             page.click("#app-confirm-save")     # Zachovat na obou stranách
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
             s3 = strany_db()
             with A.app.app_context():
                 z6 = json.loads(A.db.session.get(A.NavrzenaStrana, s3[1][1]).zdroj)
@@ -439,7 +442,7 @@ def main():
             ok("náplast přes hřbet: Zachovat na obou stranách / Jen na jedné straně / Zrušit",
                tlacitka == ["Zachovat na obou stranách", "Jen na jedné straně", "Zrušit"], tlacitka)
             page.click("#app-confirm-save")
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
             s4 = strany_db()
             with A.app.app_context():
                 xs = [[n["attrs"]["x"] for n in json.loads(A.db.session.get(A.NavrzenaStrana, s4[i][1]).zdroj)["obsah"]["content"]
@@ -455,7 +458,7 @@ def main():
             page.click('[data-prikaz="ulozit"]')
             page.wait_for_selector("#app-confirm-overlay", state="visible")
             page.click("#app-confirm-ok")       # Jen na jedné straně
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
             s4 = strany_db()
             with A.app.app_context():
                 xs = [[n["attrs"]["x"] for n in json.loads(A.db.session.get(A.NavrzenaStrana, s4[i][1]).zdroj)["obsah"]["content"]
@@ -649,7 +652,7 @@ def main():
             editor_stran(page)
             page.evaluate("(() => { const v = navrhStrany.view; v.dispatch(v.state.tr.insertText('Kopie ', 2)); })()")
             page.click('[data-prikaz="ulozit"]')
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
             po2 = strany_db()
             ok("úprava kopie dá novou verzi jen jí, originál zůstane", po2[0][1] == pred[0][1] and po2[1][1] != pred[0][1], po2)
             ok("bez chyb JavaScriptu", not chyby, chyby[:3])
@@ -775,7 +778,7 @@ def main():
                page.is_visible("#app-confirm-pamatovat") and "už neptat" in page.inner_text("#app-confirm-pamatovat"))
             page.check("#app-confirm-pamatovat input")
             page.click("#app-confirm-ok")
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=20000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=20000)
             treti_id = int(page.url.rsplit('/', 1)[1])
             page.goto(base + f"/editor-strany/nova?zpevnik={ZPEVNIK}&za={treti_id}")
             editor_stran(page)
@@ -800,7 +803,7 @@ def main():
             pb.evaluate("navrhStrany.nahradTextem('Ze záložky B', 'b', 'bbb')")
             pa.evaluate("navrhStrany.nahradTextem('Ze záložky A', 'a', 'aaa')")
             pa.click('[data-prikaz="ulozit"]')
-            pa.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=20000)
+            pa.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=20000)
             pb.click('[data-prikaz="ulozit"]')
             pb.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]', timeout=20000)
             zprava = pb.inner_text("#app-confirm-message")
@@ -814,7 +817,7 @@ def main():
             pb.click('[data-prikaz="ulozit"]')
             pb.wait_for_selector('#app-confirm-overlay[aria-hidden="false"]', timeout=20000)
             pb.click("#app-confirm-save")
-            pb.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=20000)
+            pb.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=20000)
             with A.app.app_context():
                 zdroj = A.db.session.get(A.Strana, sid).navrzena.zdroj
             ok("Přepsat novější verzi: uloží se text z B", "Ze záložky B" in zdroj and "Ze záložky A" not in zdroj)
@@ -928,6 +931,11 @@ def main():
             ok("okno Šablony: 3 pro všechny a 2 vlastní, s náhledy", len(karty) == 5 and all(k[2] for k in karty)
                and [k[1] for k in karty[3:]] == ["Ukázková strana", "Moje rozvržení"], karty)
             page.click("#sablony-telo .sablona:has-text('Ukázková strana') .sablona-volba")
+            # Strana s obsahem: šablona ho nahradí až po potvrzení.
+            page.wait_for_selector("#app-confirm-overlay", state="visible")
+            ok("šablona na straně s obsahem se nejdřív zeptá", "Nahradit obsah strany šablonou" in page.text_content("#app-confirm-message"))
+            page.click("#app-confirm-ok")
+            page.wait_for_selector("#app-confirm-overlay", state="hidden")
             ok("po šabloně není nic vybrané (ani náplast)", page.evaluate("document.getElementById('navrh').dataset.vyber") == "nic"
                and page.evaluate("[...document.querySelectorAll('.ps-uchyty')].every(u => getComputedStyle(u).display === 'none')"))
             ok("v Ukázkové straně šedá nápověda není (prázdné řádky mezi slokami jsou oddělovače)",
@@ -935,7 +943,7 @@ def main():
             page.click('[data-prikaz="ulozit"]')
             page.wait_for_selector("#app-confirm-overlay", state="visible")     # rozdělaná strana ze skoku: uložit i ji
             page.click("#app-confirm-save")
-            page.wait_for_function("document.querySelector('[data-prikaz=\"ulozit\"]').textContent === 'Uloženo'", timeout=30000)
+            page.wait_for_function("(() => { const b = document.querySelector('[data-prikaz=\"ulozit\"]'); return !b.disabled && b.textContent === 'Uložit' && document.getElementById('stav-ulozeni').textContent === 'Uloženo'; })()", timeout=30000)
             with A.app.app_context():
                 posledni = A.db.session.get(A.Strana, ids[0]).navrzena
             ok("strana z Ukázkové strany jde uložit (logo ukázky, náplasti, přes sken)", "/static/img/ukazka/logo.png" in posledni.zdroj

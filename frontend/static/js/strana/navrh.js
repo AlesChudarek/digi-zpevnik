@@ -429,7 +429,10 @@ function enter(state, dispatch) {
     const $p = tr.selection.$from;
     const p = $p.parent;
     const naKonci = $p.parentOffset === p.content.size;
-    const novy = naKonci ? dalsiStyl(p.attrs.styl) : p.attrs.styl;
+    // Prázdný řádek za refrénem (dvojí Enter): dál pokračuje sloka - píseň bývá sloka,
+    // refrén, sloka; refrén znovu vloží Tab na tom prázdném řádku.
+    const zaRefrenem = naKonci && !p.content.size && role(p.attrs.styl) === 'refren';
+    const novy = zaRefrenem ? dalsiStyl(klicStylu('sloka')) : naKonci ? dalsiStyl(p.attrs.styl) : p.attrs.styl;
     const stejny = novy === p.attrs.styl;
     tr = tr.split($p.pos, 1, [{
       type: N.odstavec,
@@ -459,6 +462,10 @@ const klavesy = keymap({
   'Mod-ArrowDown': () => vybranyAtom(view.state) && (zmenVrstvu('dozadu'), true),
   'Mod-Shift-ArrowUp': () => vybranyAtom(view.state) && (zmenVrstvu('popredi'), true),
   'Mod-Shift-ArrowDown': () => vybranyAtom(view.state) && (zmenVrstvu('pozadi'), true),
+  // Tab text editoru nikdy neopustí (fokus by skočil na tlačítka rámečku); refrén
+  // znovu vkládá pluginSlok dřív, tady jen zbytek.
+  Tab: (state) => { if (!(state.selection instanceof NodeSelection)) kratkaZprava('Tab', 'vloží refrén na prázdném řádku se stylem Refrén'); return true; },
+  'Shift-Tab': () => true,
   Escape: () => { if (rezimAkordu) prepniRezimAkordu(false); else zrusVyber(); return true; },
   // Zamčený prvek klávesou nesmazat (odemyká zámek v liště nebo na prvku).
   Delete: (state) => state.selection instanceof NodeSelection && jeZamceny(state.selection.node),
@@ -763,7 +770,7 @@ const view = new EditorView(stranka.querySelector('.stranka-mount'), {
       const s = view.state.selection;
       vybranoAltem = s instanceof NodeSelection && s.from === pos ? pos : null;
     }
-    if (tr.docChanged) zalohuj();
+    if (tr.docChanged) { zalohuj(); oznacNeulozeno(); }
     if (blik.length) ovladac.blikni(blik);
     // Nástroj Akord pracuje s textem: vybraný obrázek nebo náplast ho vypne (jedním klikem
     // z akordů na náplast, ne nejdřív do textu a pak znovu).
@@ -1460,7 +1467,7 @@ async function ulozKoncepty(seznam) {
   const chyby = [];
   for (const k of seznam) {
     try {
-      if (JSON.stringify(k.zdroj.obsah).includes('"src":"data:')) throw new Error('obrázek strany se nenahrál - je potřeba ji otevřít a uložit znovu');
+      if (JSON.stringify(k.zdroj.obsah).includes('"src":"data:')) throw new Error('obrázek strany se nenahrál – je potřeba ji otevřít a uložit znovu');
       // Rozdělaná strana z listování: při střetu se tu neptá - koncept zůstane a po
       // otevření té strany se editor zeptá sám (koncept s jiným základem).
       const d = await odesliStranu(k.zdroj, k.strana ? { strana: k.strana, puvodni: k.zaklad } : { za: k.za });
@@ -1554,8 +1561,8 @@ function vykresliPisne() {
     odebrat.disabled = !!p.pokracuje_dal;
     odebrat.addEventListener('click', () => { pisne.splice(i, 1); vykresliPisne(); obnovStavUlozeni(); });
     li.appendChild(odebrat);
-    const pozn = [p.zamcena && 'Píseň je i v jiném zpěvníku - název a autor se tu nemění.',
-      p.pokracuje_dal && 'Pokračuje na další stranu - odebrat jde v editoru zpěvníku.'].filter(Boolean);
+    const pozn = [p.zamcena && 'Píseň je i v jiném zpěvníku – název a autor se tu nemění.',
+      p.pokracuje_dal && 'Pokračuje na další stranu – odebrat jde v editoru zpěvníku.'].filter(Boolean);
     if (pozn.length) {
       const e = document.createElement('p');
       e.className = 'poznamka';
@@ -1595,20 +1602,23 @@ async function ulozPisne() {
 // „už se neptat“ pro celý zpěvník natrvalo, window.neptatSe).
 const KLIC_BEZ_PISNE = 'navrh-bez-pisne';
 // '*' v seznamu: neptat se u žádné strany (testy, které o písních nejsou).
+// Klíč je zpěvník i strana: číslo smazané strany databáze dá nové straně (SQLite bez
+// AUTOINCREMENT), a ta by jinak zdědila „bez písně“ po smazané.
+const klicBezPisne = () => `${KONTEXT.zpevnik}:${KONTEXT.strana}`;
 function bezPisneOdsouhlaseno() {
-  try { const s = JSON.parse(sessionStorage.getItem(KLIC_BEZ_PISNE) || '[]'); return s.includes('*') || s.includes(KONTEXT.strana); } catch (_) { return false; }
+  try { const s = JSON.parse(sessionStorage.getItem(KLIC_BEZ_PISNE) || '[]'); return s.includes('*') || s.includes(klicBezPisne()); } catch (_) { return false; }
 }
 function odsouhlasBezPisne() {
   try {
     const s = JSON.parse(sessionStorage.getItem(KLIC_BEZ_PISNE) || '[]');
-    if (KONTEXT.strana && !s.includes(KONTEXT.strana)) sessionStorage.setItem(KLIC_BEZ_PISNE, JSON.stringify([...s, KONTEXT.strana]));
+    if (KONTEXT.strana && !s.includes(klicBezPisne())) sessionStorage.setItem(KLIC_BEZ_PISNE, JSON.stringify([...s, klicBezPisne()]));
   } catch (_) { /* jen pohodlí */ }
 }
 async function potvrdBezPisne() {
   if (!KONTEXT || UKAZKA || maPisen() || bezPisneOdsouhlaseno() || window.neptatSe.plati(KONTEXT.zpevnik, 'bez-pisne')) return true;
   const volby = { save: 'Přidat píseň', discard: 'Uložit bez písně', discardStyl: 'neutralni',
     zapamatovat: 'Pro tento zpěvník se už neptat' };
-  const volba = await window.showUnsavedConfirm('Na straně není píseň - nebude v obsahu zpěvníku ani v hledání.', volby);
+  const volba = await window.showUnsavedConfirm('Na straně není píseň – nebude v obsahu zpěvníku ani v hledání.', volby);
   if (volba === 'cancel') return false;
   if (volba === 'save') { prepniPanel(true); prepniZalozku('pisen'); pridejPisen(); return false; }
   odsouhlasBezPisne();
@@ -1666,8 +1676,7 @@ async function ulozitStranuTed(vse) {
     obnovListovani();
     if (tlacitko) {
       tlacitko.disabled = false;
-      tlacitko.textContent = povedlo ? 'Uloženo' : 'Uložit';
-      if (povedlo) setTimeout(() => { if (!ulozitSe) tlacitko.textContent = 'Uložit'; }, 1500);
+      tlacitko.textContent = 'Uložit';     // stav „Uloženo“ ukazuje text vedle
     }
   }
   return povedlo;
@@ -1933,8 +1942,10 @@ function vyplnStart() {
   }
 }
 
-function pouzijSablonu(s) {
+async function pouzijSablonu(s) {
   if (spoj) { kratkaZprava('Šablona', 'jde použít v zobrazení jedné strany'); return; }
+  // Strana s obsahem: šablona ho nahradí - jedním klikem na náhled by zmizela celá píseň.
+  if (!jeHolaStrana() && !(await window.showConfirm(`Nahradit obsah strany šablonou „${s.nazev}“? Vrátit ho jde tlačítkem Zpět.`, 'Nahradit'))) return;
   const z = zdrojSablony(s);
   const doc = dokumentZeZdroje(z);
   nastaveni = { ...nastaveni, styly: { ...nastaveni.styly, ...z.nastaveni.styly } };
@@ -2833,6 +2844,10 @@ function aktualizujListu() {
   const zacatek = !zvlastniVyber && druhVyberu(state) === 'text' ? zacatekSloky(state) : null;
   el('panel-znacka').hidden = !zacatek;
   if (zacatek) {
+    const refren = role(zacatek.node.attrs.styl) === 'refren';
+    el('znacka-nadpis').textContent = refren ? 'Značka refrénu' : 'Značka sloky';
+    el('znacka-poznamka').textContent = refren ? 'Prázdné = R:'
+      : 'Prázdné = číslo automaticky. Ručně zadané číslo (např. 5.) posune i další sloky.';
     const pole = el('znacka-sloky');
     if (document.activeElement !== pole) pole.value = zacatek.node.attrs.znacka ?? '';
     requestAnimationFrame(() => {
@@ -2879,6 +2894,8 @@ function napisPopis(prvek, nazev, zbytek) {
   const b = document.createElement('b');
   b.textContent = nazev;
   prvek.append(b, zbytek ? ' · ' + zbytek : '');
+  // V užším okně je řádek useknutý „…“ - celý text na najetí.
+  prvek.title = prvek.textContent;
 }
 
 function obnovKontext(state) {
@@ -2936,7 +2953,7 @@ function obnovKontext(state) {
   const popis = el('navrh-popis');
   popis.classList.remove('pripravuje-zprava');
   const rozmer = (a) => `${cisloMm(a.w)} × ${cisloMm(a.h)} mm${a.otoceni ? ` · otočeno o ${Math.round(a.otoceni)}°` : ''}${a.zamceno ? ' · zamčeno' : ''}`;
-  if (nastroj === 'akord') napisPopis(popis, 'Nástroj Akord', `klik na písmeno vloží akord k textu, klik jinam volný akord, tažení volný akord ${el('akord-pozadi').checked ? 's podkladem přes vybranou plochu' : 'uprostřed tahu'} · Esc ukončí`);
+  if (nastroj === 'akord') napisPopis(popis, 'Vložit akordy', `klik na písmeno vloží akord k textu, klik jinam volný akord, tažení volný akord ${el('akord-pozadi').checked ? 's podkladem přes vybranou plochu' : 'uprostřed tahu'} · Esc ukončí`);
   else if (nastroj === 'naplast' && druh !== 'naplast') {
     napisPopis(popis, 'Nástroj Náplast', naplast.druh === 'volny'
       ? 'klikáním body, tvar uzavře klik na první bod, dvojklik nebo Enter · Esc ukončí'
@@ -3114,6 +3131,15 @@ function smazVybrane() {
 }
 
 // Stav uložení v hlavičce (obnovuje se se zálohou rozdělané strany).
+// Hned po změně „Neuložené změny“ (přesný výpočet s otiskem strany doběhne s konceptem
+// za 400 ms - a vrátí „Uloženo“, když Zpět došlo až na uložený stav).
+function oznacNeulozeno() {
+  const e = el('stav-ulozeni');
+  if (!e || !KONTEXT || !KONTEXT.strana) return;
+  e.classList.add('neulozeno');
+  e.textContent = 'Neuložené změny';
+}
+
 function obnovStavUlozeni() {
   const e = el('stav-ulozeni');
   if (!e || !KONTEXT) return;
@@ -3341,10 +3367,13 @@ async function pdfNahledu() {
   try {
     const { pdfStrany } = await import(new URL('./pdf-strany.js', import.meta.url).href);
     const { bytes, ms } = await pdfStrany(zdrojStrany(), { cislo: nastaveni.nahledCisla, strana: nastaveni.nahledStrany });
-    info.textContent = `PDF: ${ms} ms, ${Math.round(bytes.length / 1024)} kB`;
+    console.debug(`PDF strany: ${ms} ms`);
+    info.textContent = `PDF strany staženo (${Math.round(bytes.length / 1024)} kB)`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    a.download = 'strana.pdf';
+    // Název souboru: píseň (nebo zpěvník) a číslo strany.
+    const nazev = (textRole('nadpis') || KONTEXT?.nazev || 'strana').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60);
+    a.download = `${nazev}${KONTEXT ? ` – str. ${KONTEXT.cislo}` : ''}.pdf`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   } catch (chyba) {
@@ -3500,6 +3529,17 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
 {
   const nabidka = el('nabidka-prvku');
   const zavri = () => { nabidka.hidden = true; };
+  // Cíl nabídky: pravý klik do rámečku nad prvkem přesune kurzor do textu až po otevření
+  // nabídky (selectionchange), akce proto pracují s prvkem, na kterém se otevřela.
+  let cil = null;
+  const vyberCil = () => {
+    if (!cil) return false;
+    const n = view.state.doc.nodeAt(cil.pos);
+    if (n !== cil.node) return false;
+    const sel = view.state.selection;
+    if (!(sel instanceof NodeSelection && sel.from === cil.pos)) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, cil.pos)));
+    return true;
+  };
   stranka.addEventListener('contextmenu', (e) => {
     if (naplast.body) return;
     const pod = prvkyPodBodem(e.clientX, e.clientY);
@@ -3507,6 +3547,7 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
     const h = pod.find((x) => vybrany && x.index === vybrany.index && x.node.type !== N.ramecek) || pod[0];
     if (!h || h.node.type === N.ramecek) { zavri(); return; }
     e.preventDefault();
+    cil = { pos: h.pos, node: h.node };
     const sel = view.state.selection;
     if (!(sel instanceof NodeSelection && sel.from === h.pos)) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, h.pos)));
     for (const b of nabidka.querySelectorAll('[data-poradi]')) b.disabled = !poradiPoPrikazu(view.state.doc, h.index, b.dataset.poradi);
@@ -3522,6 +3563,7 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
     b.addEventListener('pointerdown', (e) => e.preventDefault());
     b.addEventListener('click', () => {
       zavri();
+      if (!vyberCil()) return;
       if (b.dataset.poradi) zmenVrstvu(b.dataset.poradi);
       else if (b.dataset.akce === 'duplikovat') duplikuj();
       else if (b.dataset.akce === 'zamek') {
@@ -3543,6 +3585,11 @@ for (const b of koren.querySelectorAll('[data-pripravuje]')) {
 
 napojPanel();
 napojListu();
+// Zalomená kontextová lišta leží přes plochu (strana.css) - stín ji oddělí.
+{
+  const lista = koren.querySelector('.navrh-kontext');
+  if (lista && window.ResizeObserver) new ResizeObserver(() => lista.classList.toggle('zalomena', lista.offsetHeight > 46)).observe(lista);
+}
 if (KONTEXT && el('pisen-pridat')) {
   el('pisen-pridat').addEventListener('click', () => pridejPisen());
   vykresliPisne();
@@ -3580,6 +3627,17 @@ el('navrh-plocha').addEventListener('pointerdown', (e) => {
   if (!e.shiftKey) zrusVyber();
   zacniObdelnik(e, zaklad);
 });
+// Ctrl/⌘+S uloží odkudkoli na stránce (i s fokusem v poli lišty nebo panelu), ne jen
+// z textu - jinak by prohlížeč nabídl uložit stránku jako soubor.
+window.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's' || e.altKey || view.hasFocus()) return;
+  if (document.querySelector('.oznameni-zaclona, #app-confirm-overlay[aria-hidden="false"]')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  // Rozepsané pole (velikost, název písně) nejdřív zapsat - change přijde s blur.
+  if (e.target.matches?.('input[type="text"], input[type="number"], input:not([type]), textarea')) e.target.dispatchEvent(new Event('change', { bubbles: true }));
+  if (KONTEXT && !UKAZKA) ulozit();
+}, true);
 // Bez fokusu v editoru (nic nevybráno, vybrané číslo): Esc, Zpět/Znovu a Uložit fungují dál.
 window.addEventListener('keydown', (e) => {
   // Psaní do polí (velikost, název) nechat být; zaškrtávátko a tlačítko v liště Esc nebrání.

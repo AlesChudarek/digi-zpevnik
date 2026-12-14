@@ -50,6 +50,7 @@ export class PrvekView {
     this.smazat.className = 'ps-prvek-smazat';
     this.smazat.textContent = '×';
     this.smazat.title = `Smazat ${nazev}`;
+    this.smazat.tabIndex = -1;      // Tab z textu nesmí skončit na mazání rámečku
     this.lista.appendChild(this.smazat);
 
     // Úchyty vybraného prvku (jako v Canvě): 8 na velikost (obrázek jen rohy - strany by
@@ -82,7 +83,8 @@ export class PrvekView {
     this.zamek.type = 'button';
     this.zamek.className = 'ps-zamek';
     this.zamek.contentEditable = 'false';
-    this.zamek.title = 'Zamčeno - klik odemkne';
+    this.zamek.title = 'Zamčeno – klik odemkne';
+    this.zamek.tabIndex = -1;
     this.zamek.setAttribute('aria-label', 'Odemknout');
     this.zamek.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
     this.zamek.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
@@ -220,7 +222,7 @@ export class PrvekView {
     this.dom.classList.toggle('ps-presah', presah);
     if (presah) this.contentDOM.contentEditable = 'false';
     else this.contentDOM.removeAttribute('contenteditable');
-    if (presah) this.dom.title = 'Část textu přes hřbet z vedlejší strany - upravit ve dvojstraně';
+    if (presah) this.dom.title = 'Část textu přes hřbet z vedlejší strany – upravit ve dvojstraně';
     else this.dom.removeAttribute('title');
   }
 

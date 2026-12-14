@@ -1,0 +1,29 @@
+{% extends "dashboard_base.html" %}
+{# Chybová stránka (403, 404, 500) - viz _chybova_stranka() v app.py. Vzhled podle Novinek. #}
+{% block title %}{{ nadpis }}{% endblock %}
+{% block content %}
+<div class="chyba-stranky">
+  <h1>{{ nadpis }}</h1>
+  <p>{{ text }}</p>
+  <p class="chyba-stranky-odkazy">
+    <a href="{{ url_for('my_songbooks') }}">Moje zpěvníky</a>
+    <a href="{{ url_for('public_songbooks') }}">Naše zpěvníky</a>
+  </p>
+</div>
+<style>
+  .chyba-stranky {
+    max-width: 720px; margin: 24px auto; padding: 24px 28px; box-sizing: border-box;
+    background: var(--panel-bg, #fff); color: var(--panel-text, #222);
+    border-radius: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  }
+  .chyba-stranky h1 { margin: 0 0 10px; font-size: 26px; }
+  .chyba-stranky p { margin: 0 0 16px; line-height: 1.5; }
+  .chyba-stranky-odkazy { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 0; }
+  .chyba-stranky-odkazy a {
+    display: inline-block; padding: 9px 16px; border-radius: 8px; text-decoration: none;
+    background: var(--brand, #38843B); color: #fff; font-weight: 600;
+  }
+  @media (hover: hover) { .chyba-stranky-odkazy a:hover { filter: brightness(0.92); } }
+  @media (max-width: 600px) { .chyba-stranky { margin: 16px; padding: 20px; } }
+</style>
+{% endblock %}

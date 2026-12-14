@@ -240,6 +240,8 @@
   body.tahne-se, body.tahne-se * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 
   .add-card { cursor: pointer; }
+  /* Popisek ve stejné výšce jako název se šipkou u ostatních dlaždic (.songbook-radek). */
+  .add-card p { margin: 0; padding: 8px 8px 0; min-height: 28px; display: flex; align-items: center; justify-content: center; }
   .add-card .cover {
     width: 100%;
     aspect-ratio: 1748 / 2480; /* match real cover proportions */
@@ -350,9 +352,10 @@
 </h1>
 
 {% if manage_public %}
-  <p style="text-align:center; margin-top:-10px; color:#666;">
+  {# Na pozadí stránky: barva jako nadpis (text motivu), odkaz podtržený v téže barvě. #}
+  <p style="text-align:center; margin-top:-10px; opacity:0.85;">
     Zpěvníky přidané tady se zobrazí všem v sekci
-    <a href="{{ url_for('public_songbooks') }}">Naše zpěvníky</a>.
+    <a href="{{ url_for('public_songbooks') }}" style="color:inherit; text-decoration:underline;">Naše zpěvníky</a>.
   </p>
 {% endif %}
 
@@ -667,7 +670,7 @@
       <input type="hidden" id="erem-back_outer" value="0">
       <div class="form-row">
         <label for="nb-name">Název zpěvníku</label>
-        <input type="text" id="nb-name" placeholder="např. Můj nový zpěvník">
+        <input type="text" id="nb-name" maxlength="100" placeholder="např. Zpěvník na tábor">
       </div>
 
       <!-- Cover toggle removed: covers are always enabled -->
@@ -773,9 +776,9 @@
           <button type="button" class="es-pridat-stranu" id="es-pridat">+ Přidat stranu</button>
           <span class="es-tip">Obrázky, PDF a ZIP jde sem přetáhnout, nebo
             <button type="button" class="es-nahrat" id="es-nahrat">vybrat ze souborů</button>,
-            {% if smi_navrhovat(current_user) %}nebo <button type="button" class="es-nahrat" id="es-navrhnout-novou">navrhnout v editoru stran</button>.
-            {% else %}<span class="napoveda-duvod" data-napoveda="Navrhovat strany v editoru stran mohou prémiové účty.">nebo
-              <button type="button" class="es-nahrat" id="es-navrhnout-novou" disabled>navrhnout v editoru stran</button></span>.{% endif %}</span>
+            {% if smi_navrhovat(current_user) %}nebo <button type="button" class="es-nahrat" id="es-navrhnout-novou">vytvořit v editoru stran</button>.
+            {% else %}<span class="napoveda-duvod" data-napoveda="Editor stran je pro prémiové účty.">nebo
+              <button type="button" class="es-nahrat" id="es-navrhnout-novou" disabled>vytvořit v editoru stran</button></span>.{% endif %}</span>
           <input type="file" id="es-soubory" accept="image/*,.pdf,application/pdf,.zip,application/zip" multiple hidden>
         </div>
         <p class="es-stav-nahravani" id="es-stav-importu" role="status" hidden></p>
@@ -857,14 +860,14 @@
     /* The 3D book preview is sized for a desktop dialog */
     .book-preview { max-width: 100%; }
   }
+  /* Chybné pole (chybyPoli): červený okraj a text pod polem - na každém zařízení. */
+  #hex-col.chybne, #es-prvni.chybne { border-color: var(--panel-error, #b3261e) !important; }
+  .pole-chyba, .okno p.pole-chyba { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: var(--panel-error, #b3261e); }
+  .pole-chyba[hidden] { display: none; }
   /* Na prst: křížek u obálky 28 px a číselná pole barvy 29 px byla málo */
   @media (pointer: coarse) {
     .dz-clear { width: 40px; height: 40px; }
     #cover-color-tools input[type="number"], #hex-col { padding-top: 9px !important; padding-bottom: 9px !important; }
-    /* Chybné pole (chybyPoli): červený okraj a text pod polem. */
-    #hex-col.chybne, #es-prvni.chybne { border-color: var(--panel-error, #b3261e) !important; }
-    .pole-chyba { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: var(--panel-error, #b3261e); }
-    .pole-chyba[hidden] { display: none; }
     /* Jezdec posuvníku barvy 14 px je na prst moc malý */
     #cover-color-tools input[type="range"] { height: 32px; }
     #cover-color-tools input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; }
@@ -1418,7 +1421,7 @@ function openCreateModal() {
       const chyby = [];
       const hex = document.getElementById('hex-col');
       const hexChyba = hex && !/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex.value.trim())
-        ? 'Barva musí být ve tvaru #RRGGBB, třeba #5710e1.' : '';
+        ? 'Barva se zadává jako # a šest znaků 0–9 nebo a–f (třeba #5710e1), nebo posuvníky.' : '';
       const prvni = document.getElementById('es-prvni');
       const n = prvni ? Number(prvni.value) : 1;
       const prvniChyba = prvni && !(Number.isInteger(n) && n >= 1 && n <= 9999)
@@ -1428,6 +1431,7 @@ function openCreateModal() {
         if (!pole || !p) return;
         pole.classList.toggle('chybne', !!text);
         pole.setAttribute('aria-invalid', text ? 'true' : 'false');
+        if (text) pole.setAttribute('aria-describedby', id); else pole.removeAttribute('aria-describedby');
         p.textContent = text;
         p.hidden = !text;
         if (text) chyby.push(text);
@@ -1752,6 +1756,16 @@ function openCreateModal() {
               pr.className = 'btn';
               pr.textContent = 'Předat vlastnictví';
               pr.setAttribute('data-napoveda', 'Vlastník zve ke společným úpravám a ukončuje je. Dosavadní vlastník zůstane mezi členy.');
+              // Zakázané tlačítko klik nedostane - důvod ukazuje obal (napoveda.js).
+              let prObal = pr;
+              if (c.smi_vlastnit === false) {
+                pr.disabled = true;
+                pr.removeAttribute('data-napoveda');
+                prObal = document.createElement('span');
+                prObal.className = 'napoveda-duvod';
+                prObal.setAttribute('data-napoveda', `${c.jmeno} zatím nemá ověřenou e-mailovou adresu – vlastnictví jde předat jen ověřenému účtu.`);
+                prObal.appendChild(pr);
+              }
               pr.addEventListener('click', async () => {
                 if (!(await window.showConfirm(`Předat vlastnictví zpěvníku uživateli ${c.jmeno}? Ke společným úpravám pak bude zvát a ukončovat je nový vlastník. Zpěvník dál zůstane mezi Mými zpěvníky ke společným úpravám.`, 'Předat'))) return;
                 const res = await fetch(`/api/zpevnik/${encodeURIComponent(id)}/clenove/${c.id}/predat`, { method: 'POST' });
@@ -1763,7 +1777,7 @@ function openCreateModal() {
               });
               const akce = document.createElement('span');
               akce.className = 'share-clen-akce';
-              akce.append(pr, b);
+              akce.append(prObal, b);
               radek.appendChild(akce);
             }
             box.appendChild(radek);
@@ -1974,7 +1988,21 @@ function openCreateModal() {
       });
     });
     document.addEventListener('click', (e) => { if (!e.target.closest('.songbook-akce')) zavriNabidky(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') zavriNabidky(); });
+    // Esc: fokus zpátky na šipku otevřené nabídky (jinak by spadl na začátek stránky);
+    // šipky ↑/↓ mezi položkami nabídky.
+    document.addEventListener('keydown', (e) => {
+      const otevrena = document.querySelector('.songbook-akce .akce-nabidka:not([hidden])');
+      if (e.key === 'Escape') {
+        zavriNabidky();
+        if (otevrena && otevrena.contains(document.activeElement)) otevrena.closest('.songbook-akce').querySelector('.akce-spoustec').focus();
+      } else if (otevrena && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        const polozky = [...otevrena.querySelectorAll('.akce-polozka:not([disabled])')];
+        if (!polozky.length) return;
+        e.preventDefault();
+        const i = polozky.indexOf(document.activeElement);
+        polozky[(i + (e.key === 'ArrowDown' ? 1 : -1) + polozky.length) % polozky.length].focus();
+      }
+    });
 
     /* Pořadí dlaždic přetažením za držadlo (static/js/tazeni.js). Ukládá se celé pořadí
        pro přihlášeného uživatele (/api/poradi-zpevniku); u společného zpěvníku má

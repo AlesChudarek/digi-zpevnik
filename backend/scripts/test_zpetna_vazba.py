@@ -34,6 +34,9 @@ os.environ.setdefault("FLASK_SECRET_KEY", "zpetna-vazba")
 os.environ.pop("ZPETNA_VAZBA", None)
 
 import backend.app as A  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from testovaci_ucty import dopln_testovaci_ucty  # noqa: E402
+dopln_testovaci_ucty(A)
 from PIL import Image  # noqa: E402
 from werkzeug.security import generate_password_hash  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
@@ -317,11 +320,11 @@ def prohlizec():
         zkontroluj(page.get_attribute(".zv-druh[data-druh='napad']", "aria-checked") == "true",
                    "klik na Nápad ho vybere")
         page.fill(".zv-text", "První řádek")
-        page.press(".zv-text", "Shift+Enter")
+        page.press(".zv-text", "Enter")
         page.type(".zv-text", "druhý řádek")
         hodnota = page.input_value(".zv-text")
         zkontroluj(hodnota == "První řádek\ndruhý řádek" and page.is_visible(".zv-okno .zv-formular"),
-                   "Shift+Enter dá nový řádek a neodešle", repr(hodnota))
+                   "Enter dá nový řádek a neodešle", repr(hodnota))
 
         # Esc: nad formulářem oznámení → Esc zavře jen oznámení
         page.evaluate("() => { oznam('Testovací oznámení', {druh: 'info'}); }")   # Promise by čekal na zavření
@@ -352,10 +355,10 @@ def prohlizec():
         page.evaluate("() => setTimeout(() => { throw new Error('testovaci chyba stranky'); }, 0)")
         page.wait_for_timeout(100)
         page.focus(".zv-text")
-        page.keyboard.press("Enter")
+        page.keyboard.press("Control+Enter")
         page.wait_for_selector(".zv-podekovani:not([hidden])", timeout=5000)
         diky = page.text_content(".zv-podekovani p")
-        zkontroluj(diky == "Děkujeme, zpráva byla odeslána.", "Enter odešle, poděkování", diky)
+        zkontroluj(diky == "Děkujeme, zpráva byla odeslána.", "Ctrl+Enter odešle, poděkování", diky)
         with A.app.app_context():
             z = A.ZpetnaVazba.query.order_by(A.ZpetnaVazba.id.desc()).first()
             r = radek(z.id)

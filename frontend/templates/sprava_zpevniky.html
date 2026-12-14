@@ -40,7 +40,7 @@
           <div class="sz-udaj sz-lide">
             <span class="sz-popisek">Sdíleno s:</span>
             {% for c in z.clenove %}<span title="{{ c.jmeno }}">{{ kolecko(c, 22) }}</span>{% endfor %}
-            {% if not z.clenove %}<span class="sz-ztlumene">nikým</span>{% endif %}
+            {% if not z.clenove %}<span class="sz-ztlumene">–</span>{% endif %}
             {% if z.pozvanky %}<span class="sz-stitek">{{ z.pozvanky|length }} {{ 'pozvánka' if z.pozvanky|length == 1 else ('pozvánky' if z.pozvanky|length < 5 else 'pozvánek') }}</span>{% endif %}
           </div>
           <div class="sz-udaj cislo"><span class="sz-popisek">Stran:</span>{{ z.stran }}</div>

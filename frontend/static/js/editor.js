@@ -558,8 +558,8 @@
 
   // Tlačítko editoru stran: jen pro prémiové účty, ostatní ho vidí zašedlé s důvodem.
   function tlacitkoNavrhu(trida, text) {
-    var b = tlacitko(trida, text, nastaveni.smiNavrhovat ? 'Navrhnout stranu v editoru stran' : null);
-    return nastaveni.smiNavrhovat ? b : zasedle(b, 'Navrhovat strany v editoru stran mohou prémiové účty.');
+    var b = tlacitko(trida, text, nastaveni.smiNavrhovat ? 'Nová strana v editoru stran' : null);
+    return nastaveni.smiNavrhovat ? b : zasedle(b, 'Editor stran je pro prémiové účty.');
   }
 
   // Zašedlé tlačítko s důvodem v nápovědě (na zakázaném tlačítku by se neukázala).
@@ -617,7 +617,7 @@
     var prazdna = tlacitko('', 'Prázdná strana');
     prazdna.addEventListener('click', function () { menu.remove(); pridejPrazdnou(kam); });
     menu.appendChild(prazdna);
-    var navrh = tlacitkoNavrhu('', '✎ Navrhnout stranu');
+    var navrh = tlacitkoNavrhu('', '✎ Strana v editoru stran');
     var b = navrh.tagName === 'BUTTON' ? navrh : navrh.querySelector('button');
     b.addEventListener('click', function () { menu.remove(); pridejNavrh(kam); });
     menu.appendChild(navrh);
@@ -663,8 +663,8 @@
     // v editoru stran se z naskenované stane navržená a ikona se vymění.
     if (s.navrzena_id || s.image_id || s.soubor) {
       var znacka = el('span', 'es-znacka-navrhu' + (s.navrzena_id ? '' : ' sken'));
-      znacka.setAttribute('aria-label', s.navrzena_id ? 'navržená strana' : 'naskenovaná strana');
-      znacka.title = s.navrzena_id ? 'Navržená strana (editor stran)' : 'Naskenovaná strana (obrázek)';
+      znacka.setAttribute('aria-label', s.navrzena_id ? 'strana z editoru stran' : 'naskenovaná strana');
+      znacka.title = s.navrzena_id ? 'Strana z editoru stran' : 'Naskenovaná strana (obrázek)';
       nahled.appendChild(znacka);
     }
     nahled.appendChild(el('div', 'es-stav'));
@@ -676,15 +676,12 @@
     if (jePokracovani(i)) {
       hlava.appendChild(el('span', 'es-navazuje'));
     } else if (!s.pisne.length) {
-      hlava.appendChild(el('span', 'es-popis-strany', s.navrzena_id ? 'navržená strana bez písně'
-        : s.nahled ? 'strana bez písně' : 'prázdná strana'));
+      hlava.appendChild(el('span', 'es-popis-strany', s.navrzena_id || s.nahled ? 'strana bez písně' : 'prázdná strana'));
     }
     var ikony = nastaveni.ikony || {};
     var akceStrany = el('span', 'es-akce-strany');
-    var tuzka = ikonoveTlacitko('es-navrhnout', ikony.upravit, s.navrzena_id ? 'Upravit stranu v editoru stran'
-      : (s.image_id || s.soubor) ? 'Upravit v editoru stran'
-      : 'Navrhnout stranu v editoru stran');
-    if (!nastaveni.smiNavrhovat) tuzka = zasedle(tuzka, 'Navrhovat strany v editoru stran mohou prémiové účty.');
+    var tuzka = ikonoveTlacitko('es-navrhnout', ikony.upravit, 'Otevřít v editoru stran');
+    if (!nastaveni.smiNavrhovat) tuzka = zasedle(tuzka, 'Editor stran je pro prémiové účty.');
     // Pořadí: editor stran, obrázek, duplikovat, ✕.
     akceStrany.appendChild(tuzka);
     akceStrany.appendChild(ikonoveTlacitko('es-nahrat-obrazek', ikony.obrazek, 'Nahradit stranu obrázkem'));

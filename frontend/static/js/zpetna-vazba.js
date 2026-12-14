@@ -10,6 +10,7 @@
  */
 (function () {
   'use strict';
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
   // --- Chyby JavaScriptu na stránce, posledních 10 --------------------------------
   const MAX_CHYB = 10;
@@ -105,9 +106,9 @@
     textarea.placeholder = 'Popis chyby nebo nápadu…';
     textarea.setAttribute('aria-label', 'Zpráva');
     textarea.addEventListener('input', vykresliTlacitko);
-    // Enter odešle, Shift+Enter nový řádek.
+    // Enter je nový řádek (zpráva mívá víc řádků), odeslání Ctrl/⌘+Enter.
     textarea.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
       e.preventDefault();
       posli();
     });
@@ -138,7 +139,7 @@
       if (f) pouzijObrazek(f);
     });
     soubor.appendChild(vstup);
-    akceSnimku.append(soubor, el('span', 'zv-pozn', 'nebo vložit ze schránky (Ctrl+V)'));
+    akceSnimku.append(soubor, el('span', 'zv-pozn', `nebo vložit ze schránky (${MAC ? '⌘V' : 'Ctrl+V'})`));
 
     const pozn = el('p', 'zv-pozn', 'Ke zprávě se přibalí adresa stránky, údaje o prohlížeči ' +
       'a případné chyby stránky.');
@@ -150,6 +151,7 @@
     odeslat = el('button', 'btn primary', 'Odeslat');
     odeslat.type = 'button';
     odeslat.addEventListener('click', posli);
+    odeslat.title = MAC ? 'Odeslat (⌘+Enter)' : 'Odeslat (Ctrl+Enter)';
     akce.append(zrusit, odeslat);
     formular.append(druhy, textarea, nahled, akceSnimku, pozn, akce);
 
