@@ -1711,20 +1711,26 @@ def test_volne_akordy(page):
 
 
 def test_meritko_vydrzi(page):
-    """Ručně nastavené přiblížení vydrží nové načtení (listování stranami), Celá strana
-    ho zruší."""
+    """Ručně nastavené přiblížení vydrží jen listování stranami (jdiNa ho předá cílové
+    adrese); jiné otevření editoru, třeba obnovení, začne na Celá strana."""
     print('\n── přiblížení při listování ──')
     J = page.evaluate
+    cela = J("navrhStrany.meritko()")
     page.click('[data-prikaz="vetsi"]'); page.click('[data-prikaz="vetsi"]')
     m = J("navrhStrany.meritko()")
     page.reload()
     page.wait_for_function('window.navrhStrany && document.fonts.status === "loaded"', timeout=15000)
-    ok('ručně nastavené přiblížení vydrží načtení další strany', J("navrhStrany.meritko()") == m, (m, J("navrhStrany.meritko()")))
-    page.click('[data-prikaz="cela-strana"]')
-    cela = J("navrhStrany.meritko()")
+    ok('obnovení stránky začne na Celá strana (ruční přiblížení nezůstane)', abs(J("navrhStrany.meritko()") - cela) < 0.05 and cela != m, (cela, m, J("navrhStrany.meritko()")))
+    # Listování: jdiNa uloží přiblížení s adresou cílové strany.
+    J(f"sessionStorage.setItem('navrh-meritko', JSON.stringify({{ meritko: {m}, cil: location.pathname + location.search }}))")
     page.reload()
     page.wait_for_function('window.navrhStrany && document.fonts.status === "loaded"', timeout=15000)
-    ok('Celá strana ho zruší', J("navrhStrany.meritko()") == cela and cela != m, (cela, J("navrhStrany.meritko()")))
+    ok('přiblížení předané listováním na tuto stranu se použije', J("navrhStrany.meritko()") == m, (m, J("navrhStrany.meritko()")))
+    J("sessionStorage.setItem('navrh-meritko', JSON.stringify({ meritko: 0.5, cil: '/editor-strany/999999' }))")
+    page.reload()
+    page.wait_for_function('window.navrhStrany && document.fonts.status === "loaded"', timeout=15000)
+    ok('přiblížení pro jinou adresu se nepoužije', abs(J("navrhStrany.meritko()") - cela) < 0.05, J("navrhStrany.meritko()"))
+    page.click('[data-prikaz="cela-strana"]')
 
 
 def test_pristup(p, base):

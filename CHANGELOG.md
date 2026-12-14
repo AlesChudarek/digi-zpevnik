@@ -12,6 +12,12 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.13.1 · 14. 12. 2026
+
+- Editor stran: ručně nastavené přiblížení vydrží jen listování stranami. Nová strana,
+  jiný zpěvník nebo obnovení stránky začnou na „Celá strana“, takže se strana na velké
+  obrazovce vejde celá.
+
 ## 3.13.0 · 14. 12. 2026
 
 - Editor stran: výběr obdélníkem podle směru tahu. Doprava vybere jen prvky celé

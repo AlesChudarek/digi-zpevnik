@@ -193,15 +193,25 @@ const VYCHOZI = {
 let nastaveni = structuredClone(VYCHOZI);
 let meritko = 1;
 let meritkoRucne = false;
-// Ručně nastavené přiblížení vydrží listování stranami (každá strana je nové načtení
-// stránky) - v rámci záložky prohlížeče. „Celá strana“ ho zruší.
+// Ručně nastavené přiblížení vydrží jen listování stranami v editoru (každá strana je
+// nové načtení stránky): jdiNa ho předá cílové adrese. Jiné otevření editoru (nová
+// strana z Mých zpěvníků, jiný zpěvník, odkaz, obnovení) začne na „Celá strana“ -
+// přenesené přiblížení z jiné obrazovky nebo zpěvníku působilo divně (Aleš 14. 12.).
 const KLIC_MERITKA = 'navrh-meritko';
 try {
-  const ulozene = parseFloat(sessionStorage.getItem(KLIC_MERITKA));
-  if (ulozene > 0) { meritko = ulozene; meritkoRucne = true; }
+  const predane = JSON.parse(sessionStorage.getItem(KLIC_MERITKA) || 'null');
+  sessionStorage.removeItem(KLIC_MERITKA);
+  if (predane && predane.meritko > 0 && predane.cil === location.pathname + location.search) {
+    meritko = predane.meritko;
+    meritkoRucne = true;
+  }
 } catch (_) { /* jen pohodlí */ }
-function zapamatujMeritko() {
-  try { if (meritkoRucne) sessionStorage.setItem(KLIC_MERITKA, String(meritko)); else sessionStorage.removeItem(KLIC_MERITKA); } catch (_) { /* jen pohodlí */ }
+function predejMeritko(adresa) {
+  try {
+    if (!meritkoRucne) return;
+    const cil = new URL(adresa, location.href);
+    sessionStorage.setItem(KLIC_MERITKA, JSON.stringify({ meritko, cil: cil.pathname + cil.search }));
+  } catch (_) { /* jen pohodlí */ }
 }
 let rezimAkordu = false;
 let rozbalenyStyl = null;     // styl, jehož úprava je v panelu rozbalená
@@ -924,7 +934,6 @@ function nastavMeritko(nove) {
     meritko = Math.max(0.3, Math.min(3, (volnoX - (stran - 1) * 6) / (sirka * stran), volnoY / vyska));
   }
   meritko = Math.round(meritko * 100) / 100;
-  zapamatujMeritko();
   stranka.style.transform = `scale(${meritko})`;
   stranka.style.setProperty('--meritko', meritko);
   obal.style.width = sirka * meritko + 'px';
@@ -2338,6 +2347,7 @@ function sousedniStrana(smer) {
 let odchazi = false;
 function jdiNa(adresa) {
   ulozKoncept();          // rozdělaná strana zůstane v prohlížeči
+  predejMeritko(adresa);
   odchazi = true;
   location.href = adresa;
 }
