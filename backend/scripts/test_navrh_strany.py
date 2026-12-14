@@ -1448,9 +1448,24 @@ def test_vice_prvku(page):
     ok('po výběru obdélníkem nesvítí lišta žádného prvku (ani rámečku s kurzorem)', all(float(x) == 0 for x in listy), listy)
     page.mouse.move(*stred('.ps-ramecek .ps-p')); page.wait_for_timeout(250)
     ok('ani lišta prvku pod myší', float(J("getComputedStyle(document.querySelector('.ps-ramecek .ps-prvek-lista')).opacity")) == 0)
-    c = bod(5, 5)
-    tahni(c, bod(50, 50)[0] - c[0], bod(50, 50)[1] - c[1], shift=True)
-    ok('se Shiftem obdélník přidá k výběru (rámeček)', vybranych() == 3, vybranych())
+    # Směr tahu: doprava jen prvky celé uvnitř, doleva i dotknuté. Obdélník začíná na
+    # prázdném papíře nad nebo pod rámečkem a zasáhne jeho pravý okraj.
+    rr = J("document.querySelector('.ps-ramecek').getBoundingClientRect().toJSON()")
+    # Řádek nad nebo pod rámečkem, kde jsou oba výchozí body (30 px vlevo a vpravo od
+    # jeho pravé hrany) prázdné místo - totéž pravidlo jako editor (navrh-plocha).
+    radek = J("""(r) => { const prazdne = (x, y) => { const t = document.elementFromPoint(x, y);
+        return t && (t === navrhStrany.view.dom || ['stranka', 'navrh-plocha', 'dvojstrana', 'stranka-obal'].includes(t.id) || t.classList.contains('ps-mimo')); };
+      for (let d = 15; d < 200; d += 5) for (const [y, smer] of [[r.bottom + d, -1], [r.top - d, 1]])
+        if (prazdne(r.right - 30, y) && prazdne(r.right + 30, y)) return [y, smer, d];
+      return null; }""", rr)
+    y0, smer, d = radek
+    zac_p, kon_p = (rr['right'] - 30, y0), (rr['right'] + 30, y0 + smer * (d + 40))
+    zac_l = kon_p[0]
+    ok('výchozí body tahů jsou prázdný papír', J(f"[[{zac_p[0]}, {zac_p[1]}], [{zac_l}, {zac_p[1]}]].every(([x, y]) => {{ const e = document.elementFromPoint(x, y); return e && !e.closest('.ps-ramecek, .ps-tvar, .ps-obrazek, .ps-prvek-lista'); }})"))
+    tahni(zac_p, kon_p[0] - zac_p[0], kon_p[1] - zac_p[1], shift=True)
+    ok('tah doprava přes část rámečku ho nevybere (jen prvky celé uvnitř)', vybranych() == 2, vybranych())
+    tahni((zac_l, zac_p[1]), zac_p[0] - zac_l, kon_p[1] - zac_p[1], shift=True)
+    ok('tah doleva vybere i dotknuté: se Shiftem přidá rámeček', vybranych() == 3, vybranych())
     page.keyboard.press(f'{MOD}+d')
     ok('Ctrl+D duplikuje všechny a vybere kopie', len(J(A)) == 6 and vybranych() == 3
        and all(x[0] == y[0] and abs(y[1] - x[1] - 5) < 0.01 for x, y in zip(J(A)[:3], J(A)[3:])), J(A))
@@ -1564,7 +1579,7 @@ def test_zamcene_propadaji(page):
     ok('Alt+klik zamčenou náplast vybere', vyber() == 'naplast', vyber())
     page.keyboard.press('Escape')
     # Obdélník začatý na zamčené náplasti (a skenu) vybírá dál - přes rámeček.
-    a, b = bod(30, 130), bod(60, 20)
+    a, b = bod(40, 135), bod(10, 20)     # doleva: stačí dotyk
     page.mouse.move(*a); page.mouse.down(); page.mouse.move(b[0], b[1], steps=6); page.mouse.up()
     page.wait_for_timeout(80)
     ok('výběr obdélníkem jde táhnout i přes zamčené (rámeček se vybere)', vyber() == 'text', vyber())

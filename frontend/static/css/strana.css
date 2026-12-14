@@ -161,7 +161,7 @@
 .kontext-stitek {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 8px; flex: none;
   border-radius: 999px; background: rgba(26, 115, 232, 0.1); color: var(--akcent);
-  font-size: 13px; font-weight: 600; white-space: nowrap;
+  font-size: 13px; font-weight: 600; white-space: nowrap; cursor: default; user-select: none;
 }
 .kontext-stitek svg { width: 17px; height: 17px; }
 .kontext-skupiny { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; min-width: 0; }
@@ -566,6 +566,7 @@ html.theme-dark .panel-zalozky button.aktivni, html.theme-dark .navrh-hlava butt
 /* Prázdná plocha rámečku nad obrázkem nebo náplastí: klik projde na ně (navrh.js). */
 .klik-pod-ramecek .ps-ramecek, .klik-pod-ramecek .ps-ramecek-obsah { cursor: move; }
 .vyber-obdelnik { position: fixed; z-index: 50; pointer-events: none; border: 1px solid #1a73e8; background: rgba(26, 115, 232, 0.08); }
+.vyber-obdelnik.dotyk { border-style: dashed; border-color: #188038; background: rgba(24, 128, 56, 0.08); }
 
 /* Nástroj Náplast kreslí i přes text a obrázky - ty na myš nereagují (žádný obrys ani
    lišta), ať je jasné, že klik kreslí. Reagují jen náplasti. */

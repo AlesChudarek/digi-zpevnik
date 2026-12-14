@@ -12,6 +12,14 @@ a co se opravilo, ne jak je to udělané. Ze souboru se skládá stránka /novin
 Verze před 3.0.0 se číslovaly zpětně podle velkých milníků v historii projektu
 (značky v0.1.0 až v2.3.0 v gitu).
 
+## 3.13.0 · 14. 12. 2026
+
+- Editor stran: výběr obdélníkem podle směru tahu. Doprava vybere jen prvky celé
+  uvnitř, doleva i ty, kterých se obdélník dotkne (obdélník je pak čárkovaný).
+- Strana se skenem zabírá méně místa: sken se počítá jen jednou (dřív podruhé uvnitř
+  PDF strany) a uložení upravené strany už nestojí na den celou stranu navíc.
+  Přepočítalo se i u stran uložených dřív.
+
 ## 3.12.0 · 14. 12. 2026
 
 - Čtečka si pamatuje stranu: obnovení stránky ani návrat do zpěvníku už nezačnou

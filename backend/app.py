@@ -724,6 +724,19 @@ def _dopln_chybejici_sloupce():
             if chybi:
                 db.session.commit()
                 app.logger.info("doplněna velikost u %d obrázků", len(chybi))
+            # Velikost verzí navržených stran podle pravidla z 14. 12. 2026: obrázky
+            # (i sken) jen jednou, z PDF jen to, co je nad nimi. Dřív se počítaly i uvnitř
+            # PDF. Přepočet je opakovatelný - u už přepočtených se nic nezmění.
+            if db.session.execute(text("""
+                UPDATE navrzene_strany SET velikost =
+                  length(CAST(zdroj AS BLOB))
+                  + MAX(COALESCE((SELECT i.velikost FROM images i WHERE i.id = navrzene_strany.pdf_id), 0)
+                        - (SELECT COALESCE(SUM(i.velikost), 0) FROM navrh_obrazky o JOIN images i ON i.id = o.image_id
+                           WHERE o.navrzena_id = navrzene_strany.id), 0)
+                  + COALESCE((SELECT i.velikost FROM images i WHERE i.id = navrzene_strany.nahled_id), 0)
+                  + (SELECT COALESCE(SUM(i.velikost), 0) FROM navrh_obrazky o JOIN images i ON i.id = o.image_id
+                     WHERE o.navrzena_id = navrzene_strany.id)""")).rowcount:
+                db.session.commit()
             stare = db.session.execute(text(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='songbook_pages'"
             )).first()
@@ -4321,13 +4334,19 @@ def _uklid_neulozenych_navrhu():
         ~db.session.query(Strana.id).filter(Strana.navrzena_id == NavrzenaStrana.id).exists()).all()
     cesty = []
     for n in stare:
-        cesty.append(n.pdf.cesta if n.pdf else None)
-        cesty.append(n.nahled.cesta if n.nahled else None)
-        cesty += [o.cesta for o in n.obrazky]
-        n.obrazky = []
-        db.session.delete(n)
+        cesty += _smaz_verzi_navrhu(n)
     if stare:
         db.session.commit()
+    return cesty
+
+
+def _smaz_verzi_navrhu(n):
+    """Smaže verzi navržené strany (necommituje). Vrací cesty jejích souborů pro
+    smaz_osirele_obrazky - obrázek může mít i jiná verze."""
+    cesty = [n.pdf.cesta if n.pdf else None, n.nahled.cesta if n.nahled else None]
+    cesty += [o.cesta for o in n.obrazky]
+    n.obrazky = []
+    db.session.delete(n)
     return [c for c in cesty if c]
 
 
@@ -4623,6 +4642,7 @@ def uloz_navrzenou_stranu():
     # Strana zpěvníku (editor stran nad zpěvníkem): verze se rovnou připojí na místo -
     # buď existující strana (`strana_id`), nebo nová za stranou `za` ve zpěvníku `zpevnik`.
     strana = sb = za = puvodni_obrazek = None
+    smazane_soubory = []
     if request.form.get('strana_id') or request.form.get('zpevnik'):
         if request.form.get('strana_id'):
             strana = db.session.get(Strana, request.form.get('strana_id', type=int))
@@ -4657,8 +4677,11 @@ def uloz_navrzenou_stranu():
     _uklid_neulozenych_stran()
     soubor_pdf = _uloz_soubor_navrhu(data_pdf, '.pdf')
     soubor_nahledu = _uloz_soubor_navrhu(data_nahledu, '.png') if data_nahledu else None
-    velikost = (len(zdroj_text.encode('utf-8')) + len(data_pdf) + len(data_nahledu or b'')
-                + sum(o.velikost or 0 for o in obrazky))
+    # PDF strany obrázky (i sken) obsahuje - počítají se jen jednou: obrázky samy,
+    # z PDF jen to, co je nad nimi (text, akordy, náplasti).
+    velikost_obrazku = sum(o.velikost or 0 for o in obrazky)
+    velikost = (len(zdroj_text.encode('utf-8')) + max(len(data_pdf) - velikost_obrazku, 0)
+                + len(data_nahledu or b'') + velikost_obrazku)
     navrh = NavrzenaStrana(vlastnik_id=current_user.id, vytvoreno=datetime.now(),
                            zdroj=json.dumps(zdroj, ensure_ascii=False, separators=(',', ':')),
                            pdf=soubor_pdf, nahled=soubor_nahledu, velikost=velikost)
@@ -4671,16 +4694,25 @@ def uloz_navrzenou_stranu():
             db.session.add(strana)
             strany.insert(za.poradi + 1 if za is not None else 0, strana)
             prerovnej_strany(sb, strany)
+        stara_verze = strana.navrzena
         strana.navrzena = navrh
+        # Nahrazená verze, na kterou už žádná strana neukazuje, pryč hned - jinak by se
+        # do úklidu (den) počítala do místa jako neuložená a každé uložení by stálo
+        # celou stranu znovu.
+        if stara_verze is not None:
+            db.session.flush()
+            if not Strana.query.filter_by(navrzena_id=stara_verze.id).count():
+                smazane_soubory += _smaz_verzi_navrhu(stara_verze)
         # Ze strany s obrázkem je navržená; obrázek zůstává jejím podkladem (navrh_obrazky),
         # takže ho úklid nesmaže. Když ho v editoru smazali, po commitu se uklidí.
         if strana.image_path:
             puvodni_obrazek = strana.image_path
         strana.image = None
+        db.session.flush()
         zkontroluj_limity(pred)
     db.session.commit()
-    if puvodni_obrazek:
-        smaz_osirele_obrazky({puvodni_obrazek})
+    if puvodni_obrazek or smazane_soubory:
+        smaz_osirele_obrazky({puvodni_obrazek, *smazane_soubory} - {None})
     if sb is not None:
         dopocitej_nahledy(sb.id)
         schedule_export_warm(sb.id)

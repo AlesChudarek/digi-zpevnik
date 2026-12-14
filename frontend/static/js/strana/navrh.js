@@ -3135,14 +3135,24 @@ function klikVeVyberu(e) {
 }
 
 // Výběr obdélníkem: tažení z prázdného místa. Se Shiftem přidá k dosavadnímu výběru.
+// Jako v CAD programech podle směru: doprava jen prvky celé uvnitř (plný obrys),
+// doleva i prvky, kterých se obdélník jen dotkne (čárkovaný obrys).
 function zacniObdelnik(e, zaklad) {
   const x0 = e.clientX, y0 = e.clientY;
-  let ram = null, r = null;
+  let ram = null, r = null, dotyk = false;
   const pohyb = (ev) => {
     if (!ram && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
     if (!ram) { ram = document.createElement('div'); ram.className = 'vyber-obdelnik'; document.body.appendChild(ram); }
     r = { left: Math.min(x0, ev.clientX), top: Math.min(y0, ev.clientY), right: Math.max(x0, ev.clientX), bottom: Math.max(y0, ev.clientY) };
     Object.assign(ram.style, { left: r.left + 'px', top: r.top + 'px', width: r.right - r.left + 'px', height: r.bottom - r.top + 'px' });
+    if (dotyk !== (ev.clientX < x0) || !ram.dataset.popsano) {
+      dotyk = ev.clientX < x0;
+      ram.dataset.popsano = '1';
+      ram.classList.toggle('dotyk', dotyk);
+      napisPopis(el('navrh-popis'), 'Výběr obdélníkem', dotyk
+        ? 'doleva: i prvky, kterých se obdélník dotkne · doprava jen celé uvnitř'
+        : 'doprava: jen prvky celé uvnitř · doleva i ty, kterých se dotkne');
+    }
   };
   const konec = (zrusit) => {
     window.removeEventListener('pointermove', pohyb);
@@ -3150,7 +3160,8 @@ function zacniObdelnik(e, zaklad) {
     window.removeEventListener('keydown', esc, true);
     if (!ram) return;
     ram.remove();
-    if (!zrusit) vyberPrvky([...new Set([...zaklad, ...vice.vObdelniku(r)])]);
+    if (!zrusit) vyberPrvky([...new Set([...zaklad, ...vice.vObdelniku(r, dotyk)])]);
+    aktualizujListu();
   };
   const pustit = () => konec(false);
   const esc = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); konec(true); } };

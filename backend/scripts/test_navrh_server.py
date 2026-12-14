@@ -159,6 +159,8 @@ def main():
         velikost_obr = A.db.session.get(A.Obrazek, o1["id"]).velikost
     ocekavano = max(n1["velikost"], A.MIN_CENA_STRANY) - max(velikost_obr, A.MIN_CENA_STRANY)
     ok("místo: verze se počítá jednou, obrázek v ní už ne zvlášť", po - pred == ocekavano, (po - pred, ocekavano))
+    cekana = len(json.dumps(zdroj([o1["url"]])).encode()) + max(len(PDF) - velikost_obr, 0) + velikost_obr
+    ok("obrázek vložený i v PDF strany se počítá jen jednou", n1["velikost"] == cekana, (n1["velikost"], cekana))
     kod, n2 = uloz_navrh(bezny, zdroj([o1["url"]]))
     ok("cizí účet nepoužije cizí obrázek", kod in (400, 403), kod)
     r = premium.get(f"/api/navrh/strana/{n1['id']}").get_json()
@@ -235,6 +237,13 @@ def main():
     ok("s „prepsat“ se novější verze přepíše", kod == 200 and rada()[1][1] == d4.get("id"), (kod, d4))
     kod, d5 = uloz_do(premium, strana_id=d["strana"], puvodni=d4["id"])
     ok("ze současné verze se uloží bez dotazu", kod == 200 and rada()[1][1] == d5.get("id"), (kod, d5))
+    with A.app.app_context():
+        zbyle = [i for i in (d["id"], d2["id"], d4["id"]) if A.db.session.get(A.NavrzenaStrana, i) is not None]
+    ok("nahrazené verze strany se smažou hned (nepočítají se do místa jako neuložené)", zbyle == [], zbyle)
+    pred_ulozeni = misto(3)
+    kod, d5b = uloz_do(premium, strana_id=d["strana"], puvodni=d5["id"])
+    ok("opakované uložení stejné strany místo nepřidá", kod == 200 and misto(3) == pred_ulozeni, (kod, misto(3) - pred_ulozeni))
+    d5 = d5b
     kod, d6 = uloz_do(premium, strana_id=po_r[-1][0], puvodni="")
     ok("strana bez navržené verze (sken) s prázdným puvodni projde", kod == 200, (kod, d6))
     with A.app.app_context():

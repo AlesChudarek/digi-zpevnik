@@ -207,15 +207,18 @@ export class VyberVice {
     window.addEventListener('keydown', esc, true);
   }
 
-  // Obdélník (souřadnice obrazovky) -> pozice prvků, které do něj aspoň zčásti zasahují.
-  vObdelniku(r) {
+  // Obdélník (souřadnice obrazovky) -> pozice prvků celých uvnitř, s `dotyk` i těch,
+  // které do něj zasahují aspoň zčásti.
+  vObdelniku(r, dotyk = false) {
     const vysledek = [];
     this.view.state.doc.forEach((node, pos) => {
       if (!VyberVice.smi(node) || node.attrs.zamceno) return;
       const dom = this.view.nodeDOM(pos);
       if (!dom) return;
       const b = dom.getBoundingClientRect();
-      if (b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom) vysledek.push(pos);
+      const zasah = dotyk ? b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom
+        : b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom;
+      if (zasah) vysledek.push(pos);
     });
     return vysledek;
   }
